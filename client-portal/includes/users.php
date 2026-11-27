@@ -4,9 +4,27 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/**
+ * Whether the current account may assign a given role.
+ *
+ * Enforced server-side, not just by the role dropdown: Administrator and
+ * Manager are Owner-only assignments, and every role must still be one the
+ * current account is allowed to hand out at all.
+ */
 function cp_can_assign_role($role)
 {
-    return isset(cp_allowed_roles()[$role]) && current_user_can('promote_users');
+    $role = sanitize_key($role);
+    $allowed = cp_allowed_roles();
+
+    if (!isset($allowed[$role])) {
+        return false;
+    }
+
+    if (in_array($role, ['administrator', cp_manager_role_slug()], true)) {
+        return cp_is_protected_platform_owner() && current_user_can('promote_users');
+    }
+
+    return current_user_can('promote_users') || current_user_can('cp_manage_accounts');
 }
 
 /**

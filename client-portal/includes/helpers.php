@@ -595,19 +595,64 @@ function cp_is_author_portal_user($user = null)
     return in_array('author', $roles, true);
 }
 
+/**
+ * Roles the current account may assign through the portal's Users module.
+ *
+ * The agreed model is Administrator (protected Platform Owner only),
+ * Manager, Editor, and Author. Hiding a dropdown option is not security,
+ * so cp_can_assign_role() performs the same check server-side.
+ */
 function cp_allowed_roles()
 {
     $roles = [
         'administrator' => __('Administrator', 'client-portal'),
+        'publisher_manager' => cp_manager_role_label(),
         'editor' => __('Editor', 'client-portal'),
         'author' => __('Author', 'client-portal'),
     ];
 
-    if (!current_user_can('manage_options')) {
-        unset($roles['administrator']);
+    if (!cp_can_assign_account_roles()) {
+        return [];
+    }
+
+    // Only the protected Platform Owner may hand out Administrator or Manager.
+    if (!cp_is_protected_platform_owner()) {
+        unset($roles['administrator'], $roles['publisher_manager']);
     }
 
     return $roles;
+}
+
+/**
+ * Whether the current account may assign portal account roles at all.
+ */
+function cp_can_assign_account_roles($user = null)
+{
+    if (!$user instanceof WP_User) {
+        $user = wp_get_current_user();
+    }
+
+    if (!$user instanceof WP_User || !$user->exists()) {
+        return false;
+    }
+
+    if (cp_is_protected_platform_owner($user)) {
+        return true;
+    }
+
+    return user_can($user, 'cp_manage_accounts');
+}
+
+/**
+ * Roles eligible to be recorded as an article's author account.
+ *
+ * Kept separate from cp_allowed_roles(): the article author picker is not
+ * the account-role allowlist, and adding Manager there would change
+ * article ownership behaviour that Phase 1 must not alter.
+ */
+function cp_article_author_role_slugs()
+{
+    return ['administrator', 'editor', 'author'];
 }
 
 function cp_require_capability($capability, ...$args)
@@ -850,7 +895,7 @@ function cp_is_valid_article_author_account($user_id)
         return false;
     }
 
-    return (bool) array_intersect(array_keys(cp_allowed_roles()), (array) $user->roles);
+    return (bool) array_intersect(cp_article_author_role_slugs(), (array) $user->roles);
 }
 
 function cp_get_article_author_accounts()
@@ -860,7 +905,7 @@ function cp_get_article_author_accounts()
     }
 
     $accounts = [];
-    $allowed_roles = array_keys(cp_allowed_roles());
+    $allowed_roles = cp_article_author_role_slugs();
     $users = get_users([
         'role__in' => $allowed_roles,
         'orderby' => 'display_name',

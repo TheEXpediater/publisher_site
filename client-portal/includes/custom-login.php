@@ -19,6 +19,7 @@ function cp_activate_plugin()
 {
     cp_register_login_route();
     cp_install_activity_log_table();
+    cp_install_portal_roles();
     flush_rewrite_rules();
 }
 

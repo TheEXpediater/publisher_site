@@ -20,6 +20,7 @@ define('CP_URL', plugin_dir_url(__FILE__));
 define('CP_HOMEPAGE_FEATURED_ARTICLE_OPTION', 'cp_homepage_featured_article_id');
 
 require_once CP_PATH . 'includes/helpers.php';
+require_once CP_PATH . 'includes/roles.php';
 require_once CP_PATH . 'includes/menu.php';
 require_once CP_PATH . 'includes/dashboard.php';
 require_once CP_PATH . 'includes/article-renderer.php';
