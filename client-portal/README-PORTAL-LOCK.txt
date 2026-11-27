@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.9.9
+Enterprise1979 Publisher Portal 3.10.0
 
 WordPress owner account
 enterpriseenteng@gmail.com
@@ -276,3 +276,17 @@ Version 3.8.5 single-article alignment refinement:
 - The navy overlay above the image (still a separate ::before layer under the text) goes from 86% to 45% of --enterprise-brand, because the new artwork is already navy and 86% hid its detail. The title and description still measure at least 12:1 contrast against the brightest background pixels behind them.
 - The new filename gives a new image URL and frontend.css keeps its file-modified-time version, so browsers fetch the new background instead of a cached old one. The old wallpaper-newsletter.jpg is no longer referenced and is removed from the plugin package.
 - No changes to the hero markup, layout, height, responsive rules, dynamic category title/description, navigation, article listings, or any other page.
+
+3.10.0 Role-based access control release (staging candidate)
+- Adds a real, separate Manager role (publisher_manager) alongside the existing native Editor, Author, and protected Platform Owner. Manager is a portal role only: it holds read and upload_files natively, and is explicitly denied WordPress administration, plugin/theme management, user/role administration, and every article, Page, and taxonomy editing capability.
+- Centralises portal authorisation in nine dedicated capabilities (cp_access_portal, cp_view_articles, cp_manage_accounts, cp_view_analytics, cp_view_activity_logs, cp_manage_article_categories, cp_manage_navigation, cp_manage_pages, cp_manage_portal_settings). The protected Owner is granted them at check time, so they are never added to the global administrator role.
+- Adds a versioned, idempotent capability migration with a recorded backup option and a rollback routine. It changes role definitions only: no existing account is read, reassigned, promoted, or demoted.
+- Moves every portal screen and mutation from broad WordPress capabilities to the matching portal capability, with object-level ownership/target checks kept where they already existed. Hiding a menu item is never treated as authorisation; direct URLs, crafted POSTs, and AJAX calls are refused with an authorisation failure.
+- Manager: Dashboard, read-only Articles list (all records, no Edit/Publish/Delete), Users (Editor/Author targets only, never Administrators, Managers, or the protected Owner), Categories, Navigation, Pages, Analytics, and Activity Logs. No Site Settings, no plugin/theme management, no unrestricted WordPress admin.
+- Editor: view all permitted articles, create and edit articles including other users' drafts and published articles, publish, upload media, manage article categories, and view Analytics. No account management, no Activity Logs, no Navigation, no Pages, no Site Settings.
+- Author: create articles and upload media; the Articles list defaults to "All My Articles" and is scoped server-side to the signed-in author, showing their own drafts and published articles only. Authors can edit their own unpublished drafts, cannot edit their own published articles, cannot edit anyone else's, and cannot publish or schedule. A tampered author parameter cannot widen the scope.
+- Activity Logs are separated from Site Settings: Manager and Owner can view them, Editor and Author cannot. Site Settings remains Owner-only.
+- User-management targets are enforced server-side: Manager can create and manage Editor and Author accounts only, cannot create Administrators or other Managers, cannot change the protected Owner, and cannot change their own privileges.
+- WordPress administration remains restricted to the protected Owner; all other accounts stay inside the Publisher Portal.
+- Article, Category, Page Builder, Staff, navigation, analytics data, login limiter, logout, password reset, and frontend rendering behaviour are otherwise unchanged.
+- Verification status for this staging candidate: PHP syntax checks, diff checks, and an executable role-logic harness pass. Real WordPress staging tests (role migration, login sessions, Author ownership, direct-URL/AJAX authorisation, browser screenshots) have not yet been run, and this build has not been deployed to production.

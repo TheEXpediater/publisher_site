@@ -1,3 +1,6 @@
 
 # Ignore About Us SVG assets
 /SBA-Staffs-about_us/
+
+# Local release artifacts (not tracked)
+/release-artifacts/
