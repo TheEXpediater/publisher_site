@@ -4,6 +4,11 @@ Plugin: `client-portal` (Enterprise1979 Publisher Portal)
 Repository: `TheEXpediater/publisher_site`
 Baseline: Release 3.9.9 (unchanged)
 
+> **Phase 2.1 correction applied.** Section J corrects the Phase 2 Author
+> Article Library scoping (Authors were limited to published articles only),
+> and supersedes the Author library statements in sections D, F, G, H, and I
+> where they conflict.
+
 ---
 
 ## A. Git information
@@ -15,6 +20,7 @@ Baseline: Release 3.9.9 (unchanged)
 | Phase 1 report commit | `dee4689` |
 | Phase 2 working branch | `feature/phase-2-access-enforcement` (created from `feature/phase-1-role-foundation`) |
 | Final implementation commit | `e03dc1c` — Enforce role-based access across the Publisher Portal |
+| Phase 2.1 implementation commit | `1720d41` — Show Authors their own drafts in the Article Library |
 | Protected backup branch | `backup/hostinger-live-client-portal-3.9.9-20261127-2153` @ `53c3fcb` — verified present, not modified |
 | Working tree | Clean apart from the pre-existing untracked `wallpaper-newsletter.jpg`, which is preserved |
 | Push / merge / deploy | None. No remote branch for this work; production untouched apart from read-only commands |
@@ -69,13 +75,14 @@ Native capabilities now appear only where they genuinely describe an object-leve
 
 | File | Purpose |
 |---|---|
-| `client-portal/includes/helpers.php` | Role-scoped `cp_article_counts()` / `cp_dashboard_statistics()`; new `cp_can_edit_articles()`, `cp_article_library_is_view_only()`, `cp_article_library_is_published_only()`; `cp_can_publish_directly()` no longer reads the deprecated setting; registered `cp-activity` as a portal page |
+| `client-portal/includes/helpers.php` | Role-scoped `cp_article_counts()` / `cp_dashboard_statistics()`; new `cp_can_edit_articles()`, `cp_article_library_is_view_only()`, `cp_article_library_is_author_scoped()`, `cp_author_article_library_statuses()`, `cp_can_edit_article_record()`, `cp_require_article_edit_permission()`, `cp_resolve_article_save_status()`; `cp_can_publish_directly()` no longer reads the deprecated setting; registered `cp-activity` as a portal page |
 | `client-portal/includes/menu.php` | Admin menu/submenu capability map converted to the `cp_*` capabilities; top-level menu gated on `cp_access_portal`; new Activity Logs destination |
 | `client-portal/templates/sidebar.php` | Sidebar links driven by `cp_*` capabilities; Activity Logs entry added |
 | `client-portal/includes/dashboard.php` | Portal-capability gate; Author data scoped to own posts; Manager/Editor get the publication overview |
 | `client-portal/templates/dashboard.php` | Author stat cards limited to own article numbers; "View all" uses `cp_view_articles` |
-| `client-portal/includes/articles.php` | List page gated on `cp_view_articles`; Manager query returns all records without author scoping; status always forced to draft when the account cannot publish; view-only flags passed to the template |
-| `client-portal/templates/articles.php` | Create button hidden without `edit_posts`; Manager read-only messaging; published-only status handling separated from read-only |
+| `client-portal/includes/articles.php` | List page gated on `cp_view_articles`; Manager query returns all records without author scoping; Author query scoped by author ID across own published + draft + pending; article edit/save require the object-level record check; status always forced to draft when the account cannot publish; view-only and author-scoped flags passed to the template |
+| `client-portal/templates/articles.php` | Create button hidden without `edit_posts`; Manager read-only messaging; Author library copy, own-articles status filter, and Edit/Publish actions driven by the record-level permissions |
+| `client-portal/templates/article-builder.php` | Status control offers only the statuses the account may actually store (Draft only for Author; Draft/Published/Private for Editor and Owner) |
 | `client-portal/includes/analytics.php` | Page requires `cp_view_analytics` |
 | `client-portal/includes/analytics-google.php` | Google Analytics/Search Console AJAX requires `cp_view_analytics` |
 | `client-portal/includes/categories.php` | Three category handlers require `cp_manage_article_categories` |
@@ -148,12 +155,12 @@ Every entry point below validates a nonce (where the action is a mutation), a se
 
 Editor keeps `edit_posts`, `publish_posts`, `edit_others_posts`, `edit_published_posts`, so it can create, edit others' articles, and publish. Its portal additions are analytics and category management. It is denied users, navigation, pages, activity logs, and settings.
 
-### Author — ownership scoped
+### Author — ownership scoped (corrected in Phase 2.1, see section J)
 
-* Library is forced to `post_status = publish` for the aggregate catalogue (existing behaviour), so no other author's drafts or private posts are exposed.
+* The library is scoped by `author => current user ID` and returns that account's own published, draft, and pending articles. Another account's drafts and private posts are never returned, and the Author cannot widen the status filter beyond those three statuses.
 * Dashboard counts and recent articles are scoped by `author => current user ID`; site-wide account and category totals are not computed or rendered.
-* `cp_render_article_builder_page()` requires `edit_post` on the target post. WordPress resolves that meta capability from `edit_posts` + ownership + `edit_published_posts`; Author lacks `edit_published_posts`, so both other authors' posts and its own published posts are refused.
-* On save, `cp_save_article_builder_post()` now forces `post_status = draft` for **any** account without `cp_can_publish_directly()`. A crafted `status=publish|future|private` cannot bypass it (and `future` was never a permitted input).
+* `cp_render_article_builder_page()` and `cp_save_article_builder_post()` require `cp_can_edit_article_record()`. WordPress resolves `edit_post` from `edit_posts` + ownership + `edit_published_posts`; Author lacks `edit_published_posts`, so both other authors' posts and its own published posts are refused, and the explicit status check restricts Author editing to `draft`/`pending`.
+* On save, `cp_resolve_article_save_status()` forces `post_status = draft` for **any** account without `cp_can_publish_directly()`. A crafted `status=publish|future|private` cannot bypass it (and `future` was never a permitted input).
 * `cp_resolve_article_author_selection()` keeps the existing author for accounts that cannot reassign authorship, so Author cannot take over another author's byline.
 * Analytics and its Google data AJAX are denied by capability.
 
@@ -182,6 +189,8 @@ Editor keeps `edit_posts`, `publish_posts`, `edit_others_posts`, `edit_published
 
 **Routing harness — 6 assertions, 0 failures:** the Owner is not portal-only (keeps wp-admin); Manager/Editor/Author are portal-only; `cp-activity` and `cp-settings` are registered portal pages.
 
+**Phase 2.1 Article Library harness — 42 assertions, 0 failures** (details and fixture in section J).
+
 ### Not run
 
 * A real WordPress request cycle, real login/session tests, and browser verification. No local WordPress runtime exists and deployment is out of scope, so **no login, browser, or live admin behaviour is claimed as verified**.
@@ -208,6 +217,7 @@ Editor keeps `edit_posts`, `publish_posts`, `edit_others_posts`, `edit_published
 6. **WordPress admin restriction remains email-based** (`cp_is_portal_only_user()`), not capability-based, and `options.php` / `async-upload.php` remain reachable endpoints. Both retain their own WordPress capability checks; settings writes are additionally guarded inside `cp_sanitize_settings()`.
 7. **Version left at 3.9.9.** No version bump, ZIP rebuild, changelog update, push, or deployment was performed, per the final git rules.
 8. **No runtime verification** — see G.
+9. **Phase 2.1 correction** — the Author library now lists own drafts; see section J for the changed behaviour, the test results, and what is still unverified.
 
 ---
 
@@ -243,8 +253,82 @@ Preparation: have one account per role (Owner, Manager, Editor, Author). Manager
 **Author**
 1. Sign in → portal only; Dashboard shows only your own article/draft numbers (no Users/Categories cards).
 2. Create an article, save → success notice, but the item remains a draft.
-3. Re-open the draft and edit it → allowed.
-4. Try to open another author's article editor URL and your own **published** article editor URL → 403.
-5. Open a published article's id with a tampered `status=publish` POST → saved content remains a draft.
-6. `admin.php?page=cp-analytics` → 403; trigger the analytics AJAX directly → 403 JSON error.
-7. Categories, Users, Pages, Activity Logs, Settings → absent from the menu and 403 by URL.
+3. The Articles table lists that draft together with your own published articles, and only your own; the status filter offers All your articles / Draft / Published.
+4. Re-open the draft from its Edit action and edit it → allowed; save → still a draft.
+5. Try to open another author's article editor URL and your own **published** article editor URL → 403.
+6. Open your own draft and submit a tampered `status=publish` (or `future`) POST → the saved status remains draft.
+7. `admin.php?page=cp-analytics` → 403; trigger the analytics AJAX directly → 403 JSON error.
+8. Categories, Users, Pages, Activity Logs, Settings → absent from the menu and 403 by URL.
+
+---
+
+## J. Phase 2.1 correction — Author Article Library access
+
+### J.1 What was wrong
+
+Phase 2 scoped the Author Article Library to published articles only, in two places:
+
+* `cp_article_list_filters()` overwrote the Author's status filter with `publish`.
+* `cp_article_library_query_args()` replaced the Author `post_status` with `['publish']`.
+
+The template mirrored this with a disabled "Published" filter and a hidden `status=publish` field (`$article_library_published_only`). Authors could therefore never see or reopen their own drafts, which contradicted the agreed policy.
+
+### J.2 What changed (4 files, smallest possible change)
+
+| File | Change |
+|---|---|
+| `client-portal/includes/helpers.php` | Replaced `cp_article_library_is_published_only()` with `cp_article_library_is_author_scoped()`; added `cp_author_article_library_statuses()` (`publish`, `draft`, `pending`), `cp_can_edit_article_record()` (object-level: `edit_post` + Author restricted to `draft`/`pending`), `cp_require_article_edit_permission()` (403 via `wp_die`), and `cp_resolve_article_save_status()` (status forcing extracted from the save path so the rule is directly testable) |
+| `client-portal/includes/articles.php` | Author filter no longer forced to `publish` (unsupported statuses are dropped instead); author query scoped by `author => get_current_user_id()` with own published + draft + pending; both the edit screen and the save handler now use `cp_require_article_edit_permission()`; save status resolved by `cp_resolve_article_save_status()`; template flag renamed to `article_library_author_scoped` |
+| `client-portal/templates/articles.php` | Author copy now describes the own-articles workspace; Author status filter is a real All / Draft / Published select instead of a disabled Published field; Edit uses the record-level check; Publish is additionally gated on `cp_can_publish_directly()` so Author never sees a publish control |
+| `client-portal/templates/article-builder.php` | Private status option is only rendered for accounts that can actually store it (Author sees Draft only) |
+
+Nothing else was touched: no Article Builder rewrite, no dashboard query change, no Manager/Editor/Owner policy change, no version bump, no ZIP, no push, no deployment.
+
+### J.3 Resulting behaviour
+
+| Requirement | Implementation |
+|---|---|
+| Author list scoped to own user ID | `$query_args['author'] = get_current_user_id()` |
+| Own published + own drafts visible | `cp_author_article_library_statuses()` = `publish`, `draft`, `pending` (pending included because the portal's draft workflow can surface it; the portal itself never creates it) |
+| Never another account's private/unpublished posts | Author ID scoping is combined with a status allowlist; `private` is not in the Author allowlist and a crafted `status=private` filter is dropped |
+| Edit own drafts only | `cp_can_edit_article_record()`: `edit_post` (Author lacks `edit_others_posts` and `edit_published_posts`) plus explicit `draft`/`pending` status check |
+| No editing of own published articles | Meta cap `edit_post` fails for Author on published posts, and the status check fails even if the capability set were widened |
+| No publish/schedule | `cp_resolve_article_save_status()` returns `draft` for any account without `cp_can_publish_directly()`; `cp_sanitize_status()` maps `future` to `draft`. The list Publish action and `cp_handle_article_publish()` remain capability-gated |
+| No ownership change | Existing `cp_resolve_article_author_selection()` keeps the current owner for accounts that cannot assign authors; unchanged |
+| Direct URL / AJAX bypass blocked | Both the edit screen and the save handler call `cp_require_article_edit_permission()` server-side before any data is read or written |
+| Manager unchanged | Manager still has no `edit_posts`, so the library stays view-only and every record-level check returns false |
+| Editor / Owner unchanged | Both keep `edit_posts`/`publish_posts`/`edit_others_posts`; the record check returns true and publish status is preserved |
+
+### J.4 Tests actually run
+
+**Static:**
+
+* `php -l` (PHP 8.3 CLI over SSH, files piped on stdin, nothing written to the server) on all four changed files: no syntax errors.
+* `git diff --check`: exit 0.
+* Diff review: only the four files above; the untracked `wallpaper-newsletter.jpg` is untouched.
+
+**Executable harness (42 assertions, 0 failures).** In-memory stubs for `WP_User`, `WP_Post`, `WP_Query`, `WP_Error` plus WordPress functions; the real `includes/helpers.php` and `includes/articles.php` were concatenated after the stubs and the assertions appended, then run with the server's PHP CLI. The `WP_Query` stub applies the generated query args to a fixture set so the list result itself is asserted, and `current_user_can('edit_post')` is stubbed to emulate WordPress `map_meta_cap` for the Phase 1 capability set.
+
+Fixture: `101` Author A draft, `102` Author A published, `105` Author A pending, `103` Author B draft, `104` Author B private, `106` Author B draft.
+
+| # | Assertion | Result |
+|---|---|---|
+| 1 | Author A sees own draft (101), published (102) and pending (105) | pass |
+| 2 | Author A sees only those three — no 103, 104, 106 | pass |
+| 3 | Author query carries `author = 1` and statuses `publish/draft/pending` | pass |
+| 4 | Author A can edit own draft (101) and own pending article (105) | pass |
+| 5 | Author A cannot edit own published article (102) | pass |
+| 6 | Author A cannot edit Author B draft (103) | pass |
+| 7 | Direct editor URL for Author B draft raises the 403 path | pass |
+| 8 | Submitted `publish`, `future`, `private` are all stored as `draft`; `draft` stays `draft` | pass |
+| 9 | Author `status=private` filter is dropped; `status=draft` filter is kept | pass |
+| 10 | Author draft filter returns only 101; published filter returns only 102 | pass |
+| 11 | Manager: library view-only, `cp_can_edit_articles()` false, no record editable, direct editor URL refused, query not author-scoped, sees all records | pass |
+| 12 | Editor: not view-only, not author-scoped, can edit another account's published article and draft, publish preserved, `future` falls back to `draft`, sees all records | pass |
+| 13 | Owner (administrator): not view-only, can edit published articles, publish preserved, sees all records | pass |
+
+### J.5 Still not verified
+
+* No real WordPress request cycle, session, or browser test was run (no local WordPress runtime, deployment out of scope). The list behaviour was asserted against the generated query args in the harness, not against a live database.
+* WordPress's own `wp_update_post` write path was not executed; the harness verified the authorization decisions that guard it.
+* Staging checks to run before release: sign in as an Author, confirm the draft appears in the table, edit and save it, confirm another author's draft ID and a published ID both return 403, and confirm a tampered `status=publish` POST leaves the article as a draft.
