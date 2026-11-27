@@ -1,7 +1,14 @@
 # PHASE 3 — STAGING RELEASE AND ROLE TEST REPORT
 
+> **RELABELED — NOT AN EXECUTED STAGING TEST.**
+> No Hostinger staging site was ever created, so this document records a
+> *plan and package*, not test results. The 3.10.0 release was instead deployed
+> directly to production under Phase 4 authorization.
+> See **`PHASE-4-PRODUCTION-DEPLOYMENT-REPORT.md`** for what was actually
+> deployed and verified.
+
 Date: 2026-11-28
-Status: **RELEASE PACKAGE PREPARED — STAGING NOT AVAILABLE, RUNTIME TESTS NOT RUN**
+Status: **RELEASE PACKAGE PREPARED — STAGING NOT AVAILABLE, RUNTIME TESTS NOT RUN (SUPERSEDED BY PHASE 4 PRODUCTION DEPLOYMENT)**
 
 No staging WordPress site exists on the Hostinger account, and this task was
 restricted to Hostinger staging (no Docker, no local WordPress, no changes to
