@@ -760,8 +760,23 @@ function cp_can_edit_articles()
 }
 
 /**
- * The Article Library is read-only for Manager (all records, no actions) and
- * for Author (published catalogue only).
+ * The final status stored for an article save.
+ *
+ * An account that cannot publish directly (Author) always stores a draft, so a
+ * crafted request cannot publish, schedule, or privatize a story just because
+ * the visible status control was hidden. cp_sanitize_status() already rejects
+ * `future` and any other unsupported status.
+ */
+function cp_resolve_article_save_status($requested)
+{
+    $status = cp_sanitize_status($requested, 'draft');
+
+    return cp_can_publish_directly() ? $status : 'draft';
+}
+
+/**
+ * The Article Library is read-only for Manager (all records, no actions).
+ * Authors get their own scoped library instead.
  */
 function cp_article_library_is_view_only()
 {
@@ -769,12 +784,63 @@ function cp_article_library_is_view_only()
 }
 
 /**
- * Authors are additionally limited to published articles in the library and
- * can never see another account's drafts or private stories.
+ * Authors use the Article Library as their own workspace: it is scoped to the
+ * logged-in account and must never expose another account's posts.
  */
-function cp_article_library_is_published_only()
+function cp_article_library_is_author_scoped()
 {
     return cp_is_author_portal_user();
+}
+
+/**
+ * Post statuses an Author may see and filter in their own Article Library.
+ *
+ * Published articles stay available as a read-only catalogue; drafts are the
+ * articles they are allowed to reopen. Private posts are excluded because the
+ * Author workflow never creates them.
+ */
+function cp_author_article_library_statuses()
+{
+    return ['publish', 'draft', 'pending'];
+}
+
+/**
+ * Whether the current account may edit this specific article record.
+ *
+ * WordPress `edit_post` already denies other accounts' posts and, because the
+ * Author role does not hold `edit_published_posts`, published posts. The extra
+ * status check keeps the agreed rule (Authors edit their own unpublished
+ * drafts only) explicit instead of relying on the role definition alone.
+ */
+function cp_can_edit_article_record($post)
+{
+    if (!$post instanceof WP_Post) {
+        $post = $post ? get_post($post) : null;
+    }
+
+    if (!$post instanceof WP_Post || 'post' !== $post->post_type) {
+        return false;
+    }
+
+    if (!current_user_can('edit_post', $post->ID)) {
+        return false;
+    }
+
+    if (cp_is_author_portal_user()) {
+        return in_array($post->post_status, ['draft', 'pending'], true);
+    }
+
+    return true;
+}
+
+/**
+ * Abort the request unless the current account may edit this article record.
+ */
+function cp_require_article_edit_permission($post)
+{
+    if (!cp_can_edit_article_record($post)) {
+        wp_die(esc_html__('You do not have permission to edit this article.', 'client-portal'), '', ['response' => 403]);
+    }
 }
 
 function cp_can_manage_homepage_feature()

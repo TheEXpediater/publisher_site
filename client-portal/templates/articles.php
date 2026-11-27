@@ -13,7 +13,8 @@ $article_end = isset($article_end) ? absint($article_end) : 0;
 $article_max_pages = isset($article_max_pages) ? max(1, absint($article_max_pages)) : 1;
 $article_filter_args = cp_article_library_filter_args($filters);
 $article_library_view_only = !empty($article_library_view_only);
-$article_library_published_only = !empty($article_library_published_only);
+$article_library_author_scoped = !empty($article_library_author_scoped);
+$can_publish_article = cp_can_publish_directly();
 $can_create_article = current_user_can('edit_posts');
 $article_current_args = $article_filter_args;
 if ($article_page > 1) {
@@ -38,8 +39,8 @@ if (0 === $article_total) {
         <p class="cp-eyebrow"><?php esc_html_e('Content', 'client-portal'); ?></p>
         <h2><?php esc_html_e('Articles', 'client-portal'); ?></h2>
         <p><?php
-            if ($article_library_published_only) {
-                esc_html_e('Browse the published Article Library. Article actions are view-only for Author accounts.', 'client-portal');
+            if ($article_library_author_scoped) {
+                esc_html_e('Your own articles only. Drafts stay editable until an editor publishes them; published articles are read-only.', 'client-portal');
             } elseif ($article_library_view_only) {
                 esc_html_e('Review every article record and its status. Article actions are read-only for Manager accounts.', 'client-portal');
             } else {
@@ -56,9 +57,8 @@ if (0 === $article_total) {
         <input type="hidden" name="page" value="cp-articles">
         <div class="cp-filter-grid">
             <div><label class="form-label" for="cp-article-search"><?php esc_html_e('Search articles', 'client-portal'); ?></label><div class="cp-input-icon"><i class="bi bi-search"></i><input class="form-control" id="cp-article-search" name="article_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="<?php esc_attr_e('Search by title or content', 'client-portal'); ?>"></div></div>
-            <?php if ($article_library_published_only) : ?>
-                <input type="hidden" name="status" value="publish">
-                <div><label class="form-label" for="cp-status-filter"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-status-filter" disabled><option><?php esc_html_e('Published', 'client-portal'); ?></option></select></div>
+            <?php if ($article_library_author_scoped) : ?>
+                <div><label class="form-label" for="cp-status-filter"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-status-filter" name="status"><option value=""><?php esc_html_e('All your articles', 'client-portal'); ?></option><option value="draft" <?php selected($filters['status'], 'draft'); ?>><?php esc_html_e('Draft', 'client-portal'); ?></option><option value="publish" <?php selected($filters['status'], 'publish'); ?>><?php esc_html_e('Published', 'client-portal'); ?></option></select></div>
             <?php else : ?>
                 <div><label class="form-label" for="cp-status-filter"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-status-filter" name="status"><option value=""><?php esc_html_e('All statuses', 'client-portal'); ?></option><option value="draft" <?php selected($filters['status'], 'draft'); ?>><?php esc_html_e('Draft', 'client-portal'); ?></option><option value="publish" <?php selected($filters['status'], 'publish'); ?>><?php esc_html_e('Published', 'client-portal'); ?></option><option value="private" <?php selected($filters['status'], 'private'); ?>><?php esc_html_e('Private', 'client-portal'); ?></option></select></div>
             <?php endif; ?>
@@ -74,8 +74,8 @@ if (0 === $article_total) {
         <tr><td><strong><?php echo esc_html($article->post_title ?: __('Untitled', 'client-portal')); ?></strong></td><td><span class="cp-badge cp-badge-<?php echo esc_attr(cp_status_badge_class($article->post_status)); ?>"><?php echo esc_html(ucfirst($article->post_status)); ?></span></td><td><?php echo esc_html(cp_get_article_display_author($article)); ?></td><td><?php echo esc_html($article_categories ? $article_categories[0]->name : __('Uncategorized', 'client-portal')); ?></td><td><?php echo esc_html(get_the_date('', $article)); ?></td><td><div class="cp-actions">
             <?php if ('publish' === $article->post_status) : ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo esc_url(get_permalink($article)); ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i><span><?php esc_html_e('View', 'client-portal'); ?></span></a><?php endif; ?>
             <?php if (!$article_library_view_only) : ?>
-                <?php if (current_user_can('edit_post', $article->ID)) : ?><a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span></a><?php endif; ?>
-                <?php if ('draft' === $article->post_status && current_user_can('edit_post', $article->ID)) : ?><a class="btn btn-sm btn-success" data-cp-confirm="<?php echo esc_attr__('Are you sure you want to publish this draft article?', 'client-portal'); ?>" data-cp-confirm-title="<?php echo esc_attr__('Publish article', 'client-portal'); ?>" data-cp-confirm-label="<?php echo esc_attr__('Publish', 'client-portal'); ?>" href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'cp_publish_article', 'id' => $article->ID], admin_url('admin-post.php')), 'cp_publish_article_' . $article->ID)); ?>"><i class="bi bi-send-check"></i><span><?php esc_html_e('Publish', 'client-portal'); ?></span></a><?php endif; ?>
+                <?php if (cp_can_edit_article_record($article)) : ?><a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span></a><?php endif; ?>
+                <?php if ('draft' === $article->post_status && $can_publish_article && cp_can_edit_article_record($article)) : ?><a class="btn btn-sm btn-success" data-cp-confirm="<?php echo esc_attr__('Are you sure you want to publish this draft article?', 'client-portal'); ?>" data-cp-confirm-title="<?php echo esc_attr__('Publish article', 'client-portal'); ?>" data-cp-confirm-label="<?php echo esc_attr__('Publish', 'client-portal'); ?>" href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'cp_publish_article', 'id' => $article->ID], admin_url('admin-post.php')), 'cp_publish_article_' . $article->ID)); ?>"><i class="bi bi-send-check"></i><span><?php esc_html_e('Publish', 'client-portal'); ?></span></a><?php endif; ?>
                 <?php if (current_user_can('delete_post', $article->ID)) : ?><a class="btn btn-sm btn-outline-danger" data-cp-confirm="<?php echo esc_attr__('Are you sure you want to delete this article?', 'client-portal'); ?>" data-cp-confirm-title="<?php echo esc_attr__('Delete article', 'client-portal'); ?>" data-cp-confirm-label="<?php echo esc_attr__('Delete', 'client-portal'); ?>" data-cp-confirm-tone="danger" href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-articles', array_merge($article_current_args, ['action' => 'delete', 'id' => $article->ID])), 'cp_delete_article_' . $article->ID)); ?>"><i class="bi bi-trash"></i><span><?php esc_html_e('Delete', 'client-portal'); ?></span></a><?php endif; ?>
             <?php endif; ?>
         </div></td></tr>

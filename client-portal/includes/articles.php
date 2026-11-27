@@ -116,10 +116,12 @@ function cp_process_article_admin_actions()
 
 function cp_article_list_filters()
 {
-    // Authors use the Article Library as a read-only catalogue of published stories.
-    $status = cp_is_author_portal_user()
-        ? 'publish'
-        : cp_sanitize_status(cp_get_value('status'), '');
+    $status = cp_sanitize_status(cp_get_value('status'), '');
+
+    // Authors may only filter within the statuses visible to their own library.
+    if (cp_article_library_is_author_scoped() && '' !== $status && !in_array($status, cp_author_article_library_statuses(), true)) {
+        $status = '';
+    }
 
     return [
         'search' => sanitize_text_field(trim(cp_get_value('article_search'))),
@@ -190,9 +192,16 @@ function cp_article_library_query_args($filters, $article_page = 1)
         $query_args['cat'] = absint($filters['category']);
     }
 
-    if (cp_is_author_portal_user()) {
-        // Show the complete published library to Authors without exposing drafts/private stories.
-        $query_args['post_status'] = ['publish'];
+    if (cp_article_library_is_author_scoped()) {
+        /*
+         * Author: scoped to the logged-in account by author ID. Their own
+         * published articles and their own drafts are both listed, while
+         * another account's drafts/private posts can never be returned.
+         */
+        $query_args['author'] = get_current_user_id();
+        $query_args['post_status'] = !empty($filters['status'])
+            ? $filters['status']
+            : cp_author_article_library_statuses();
     } elseif (!current_user_can('edit_others_posts') && !cp_current_user_can('cp_view_articles')) {
         // Accounts that cannot review other authors' articles - and are not
         // portal article reviewers (Manager) - stay scoped to their own posts.
@@ -243,7 +252,7 @@ function cp_articles_page()
         'article_end' => $article_end,
         'article_max_pages' => $max_pages,
         'article_library_view_only' => cp_article_library_is_view_only(),
-        'article_library_published_only' => cp_article_library_is_published_only(),
+        'article_library_author_scoped' => cp_article_library_is_author_scoped(),
         'notice' => cp_request_notice(),
     ]);
     wp_reset_postdata();
@@ -270,7 +279,7 @@ function cp_render_article_builder_page($mode)
         cp_redirect('cp-articles');
     }
     if ($post) {
-        cp_require_capability('edit_post', $post->ID);
+        cp_require_article_edit_permission($post);
     }
 
     $blocks = cp_get_article_blocks_for_editor($post);
@@ -359,7 +368,7 @@ function cp_save_article_builder_post($post = null)
     check_admin_referer('cp_save_article_builder', 'cp_article_builder_nonce');
 
     if ($post) {
-        cp_require_capability('edit_post', $post->ID);
+        cp_require_article_edit_permission($post);
     }
 
     cp_debug_log('Article save started', [
@@ -389,15 +398,12 @@ function cp_save_article_builder_post($post = null)
     $homepage_feature_enabled = $homepage_feature_submitted && '1' === sanitize_key((string) $homepage_feature_value);
     $homepage_feature_notice = '';
 
-    $status = cp_sanitize_status(cp_post_value('status'), 'draft');
-    if (!cp_can_publish_directly()) {
-        /*
-         * An account that cannot publish may only ever save a draft: a crafted
-         * request must not be able to move a draft straight to publish, future,
-         * or private just because the visible control was hidden.
-         */
-        $status = 'draft';
-    }
+    /*
+     * An account that cannot publish may only ever save a draft: a crafted
+     * request must not be able to move a draft straight to publish, future,
+     * or private just because the visible control was hidden.
+     */
+    $status = cp_resolve_article_save_status(cp_post_value('status'));
 
     $excerpt_plain = sanitize_textarea_field(cp_post_value('excerpt'));
     $title_rich = cp_sanitize_rich_heading_html(cp_post_value('cp_article_title_rich'));
