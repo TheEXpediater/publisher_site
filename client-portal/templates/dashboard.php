@@ -4,13 +4,20 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/*
+ * Author accounts only ever receive their own article numbers - the site-wide
+ * account and category totals are omitted rather than displayed as zero.
+ */
+$show_site_stats = !empty($show_site_stats);
 $cards = [
     ['label' => __('Total Articles', 'client-portal'), 'value' => $stats['total_articles'], 'icon' => 'bi-files', 'tone' => 'primary'],
     ['label' => __('Published Articles', 'client-portal'), 'value' => $stats['published'], 'icon' => 'bi-check2-circle', 'tone' => 'success'],
     ['label' => __('Draft Articles', 'client-portal'), 'value' => $stats['drafts'], 'icon' => 'bi-pencil-square', 'tone' => 'warning'],
-    ['label' => __('Users', 'client-portal'), 'value' => $stats['users'], 'icon' => 'bi-people', 'tone' => 'info'],
-    ['label' => __('Categories', 'client-portal'), 'value' => $stats['categories'], 'icon' => 'bi-tags', 'tone' => 'purple'],
 ];
+if ($show_site_stats) {
+    $cards[] = ['label' => __('Users', 'client-portal'), 'value' => $stats['users'], 'icon' => 'bi-people', 'tone' => 'info'];
+    $cards[] = ['label' => __('Categories', 'client-portal'), 'value' => $stats['categories'], 'icon' => 'bi-tags', 'tone' => 'purple'];
+}
 $homepage_feature = isset($homepage_feature) && $homepage_feature instanceof WP_Post ? $homepage_feature : null;
 $homepage_feature_categories = isset($homepage_feature_categories) && is_array($homepage_feature_categories) ? $homepage_feature_categories : [];
 $can_manage_homepage_feature = !empty($can_manage_homepage_feature);
@@ -180,7 +187,7 @@ $publication_name = cp_get_publication_name();
 <section class="cp-card cp-table-card">
     <div class="cp-card-header">
         <div><h3><?php esc_html_e('Recent Articles', 'client-portal'); ?></h3><p><?php esc_html_e('The latest content across the portal.', 'client-portal'); ?></p></div>
-        <?php if (current_user_can('edit_posts')) : ?><a href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('View all', 'client-portal'); ?> <i class="bi bi-arrow-right"></i></a><?php endif; ?>
+        <?php if (cp_current_user_can('cp_view_articles')) : ?><a href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('View all', 'client-portal'); ?> <i class="bi bi-arrow-right"></i></a><?php endif; ?>
     </div>
     <div class="table-responsive">
         <table class="cp-table table"><thead><tr><th><?php esc_html_e('Title', 'client-portal'); ?></th><th><?php esc_html_e('Status', 'client-portal'); ?></th><th><?php esc_html_e('Author', 'client-portal'); ?></th><th><?php esc_html_e('Date', 'client-portal'); ?></th></tr></thead>

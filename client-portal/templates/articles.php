@@ -13,6 +13,8 @@ $article_end = isset($article_end) ? absint($article_end) : 0;
 $article_max_pages = isset($article_max_pages) ? max(1, absint($article_max_pages)) : 1;
 $article_filter_args = cp_article_library_filter_args($filters);
 $article_library_view_only = !empty($article_library_view_only);
+$article_library_published_only = !empty($article_library_published_only);
+$can_create_article = current_user_can('edit_posts');
 $article_current_args = $article_filter_args;
 if ($article_page > 1) {
     $article_current_args['article_page'] = $article_page;
@@ -35,16 +37,26 @@ if (0 === $article_total) {
     <div>
         <p class="cp-eyebrow"><?php esc_html_e('Content', 'client-portal'); ?></p>
         <h2><?php esc_html_e('Articles', 'client-portal'); ?></h2>
-        <p><?php echo esc_html($article_library_view_only ? __('Browse the published Article Library. Article actions are view-only for Author accounts.', 'client-portal') : __('Search, review, and manage articles from one workspace.', 'client-portal')); ?></p>
+        <p><?php
+            if ($article_library_published_only) {
+                esc_html_e('Browse the published Article Library. Article actions are view-only for Author accounts.', 'client-portal');
+            } elseif ($article_library_view_only) {
+                esc_html_e('Review every article record and its status. Article actions are read-only for Manager accounts.', 'client-portal');
+            } else {
+                esc_html_e('Search, review, and manage articles from one workspace.', 'client-portal');
+            }
+            ?></p>
     </div>
-    <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-article-create')); ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Create Article', 'client-portal'); ?></a>
+    <?php if ($can_create_article) : ?>
+        <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-article-create')); ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Create Article', 'client-portal'); ?></a>
+    <?php endif; ?>
 </div>
 <section class="cp-card cp-filter-card">
     <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
         <input type="hidden" name="page" value="cp-articles">
         <div class="cp-filter-grid">
             <div><label class="form-label" for="cp-article-search"><?php esc_html_e('Search articles', 'client-portal'); ?></label><div class="cp-input-icon"><i class="bi bi-search"></i><input class="form-control" id="cp-article-search" name="article_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="<?php esc_attr_e('Search by title or content', 'client-portal'); ?>"></div></div>
-            <?php if ($article_library_view_only) : ?>
+            <?php if ($article_library_published_only) : ?>
                 <input type="hidden" name="status" value="publish">
                 <div><label class="form-label" for="cp-status-filter"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-status-filter" disabled><option><?php esc_html_e('Published', 'client-portal'); ?></option></select></div>
             <?php else : ?>

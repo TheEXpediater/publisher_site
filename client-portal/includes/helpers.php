@@ -103,7 +103,7 @@ function cp_is_active_page($slug)
 
 function cp_portal_pages()
 {
-    return ['cp-dashboard', 'cp-articles', 'cp-article-create', 'cp-article-edit', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-settings'];
+    return ['cp-dashboard', 'cp-articles', 'cp-article-create', 'cp-article-edit', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
 }
 
 function cp_wordpress_access_email()
@@ -539,8 +539,40 @@ function cp_redirect($page, $args = [])
     exit;
 }
 
-function cp_article_counts()
+/**
+ * Article counts for the dashboard.
+ *
+ * Passing an author ID scopes every number to that account's own articles,
+ * which is what the Author dashboard requires (own drafts only, never
+ * another author's private drafts or site-wide totals).
+ */
+function cp_article_counts($author_id = 0)
 {
+    $author_id = absint($author_id);
+
+    if ($author_id) {
+        $scoped = ['publish' => 0, 'draft' => 0, 'private' => 0];
+        foreach (array_keys($scoped) as $status) {
+            $query = new WP_Query([
+                'post_type' => 'post',
+                'post_status' => $status,
+                'author' => $author_id,
+                'posts_per_page' => 1,
+                'fields' => 'ids',
+                'ignore_sticky_posts' => true,
+                'no_found_rows' => false,
+            ]);
+            $scoped[$status] = (int) $query->found_posts;
+        }
+
+        return [
+            'total' => $scoped['publish'] + $scoped['draft'] + $scoped['private'],
+            'published' => $scoped['publish'],
+            'drafts' => $scoped['draft'],
+            'private' => $scoped['private'],
+        ];
+    }
+
     $counts = wp_count_posts('post');
     $published = isset($counts->publish) ? (int) $counts->publish : 0;
     $drafts = isset($counts->draft) ? (int) $counts->draft : 0;
@@ -554,18 +586,32 @@ function cp_article_counts()
     ];
 }
 
-function cp_dashboard_statistics()
+/**
+ * Dashboard statistics.
+ *
+ * $author_id scopes the article numbers to one account. $include_site_totals
+ * controls the site-wide account/category numbers, which are not exposed to
+ * Author accounts.
+ */
+function cp_dashboard_statistics($author_id = 0, $include_site_totals = true)
 {
-    $counts = cp_article_counts();
-    $user_counts = count_users();
-    $category_count = wp_count_terms(['taxonomy' => 'category', 'hide_empty' => false]);
+    $counts = cp_article_counts($author_id);
+
+    $users = 0;
+    $categories = 0;
+    if ($include_site_totals) {
+        $user_counts = count_users();
+        $category_count = wp_count_terms(['taxonomy' => 'category', 'hide_empty' => false]);
+        $users = isset($user_counts['total_users']) ? (int) $user_counts['total_users'] : 0;
+        $categories = is_wp_error($category_count) ? 0 : (int) $category_count;
+    }
 
     return [
         'total_articles' => $counts['total'],
         'published' => $counts['published'],
         'drafts' => $counts['drafts'],
-        'users' => isset($user_counts['total_users']) ? (int) $user_counts['total_users'] : 0,
-        'categories' => is_wp_error($category_count) ? 0 : (int) $category_count,
+        'users' => $users,
+        'categories' => $categories,
     ];
 }
 
@@ -675,6 +721,14 @@ function cp_settings()
     );
 }
 
+/**
+ * Whether the current account may publish an article directly.
+ *
+ * Phase 2: the legacy `allow_authors_publish` setting is deprecated. The
+ * Author role no longer holds `publish_posts`, and this check no longer
+ * consults the stored setting at all, so toggling that option can never
+ * re-enable author publishing (CLAUDE.md / Phase 2 requirement 13).
+ */
 function cp_can_publish_directly()
 {
     if (!current_user_can('publish_posts')) {
@@ -687,11 +741,40 @@ function cp_can_publish_directly()
         return true;
     }
 
-    if (in_array('author', $roles, true) && empty(cp_settings()['allow_authors_publish'])) {
+    if (in_array('author', $roles, true)) {
         return false;
     }
 
     return true;
+}
+
+/**
+ * Whether the current account may create or edit articles at all.
+ *
+ * Manager holds only the read-only portal article capability, so it fails
+ * this check while Editor and Author (native `edit_posts`) pass.
+ */
+function cp_can_edit_articles()
+{
+    return cp_user_can_access_portal() && current_user_can('edit_posts');
+}
+
+/**
+ * The Article Library is read-only for Manager (all records, no actions) and
+ * for Author (published catalogue only).
+ */
+function cp_article_library_is_view_only()
+{
+    return !cp_can_edit_articles();
+}
+
+/**
+ * Authors are additionally limited to published articles in the library and
+ * can never see another account's drafts or private stories.
+ */
+function cp_article_library_is_published_only()
+{
+    return cp_is_author_portal_user();
 }
 
 function cp_can_manage_homepage_feature()

@@ -24,7 +24,10 @@ define('CP_ABOUT_PAGES_ORDER_OPTION', 'cp_about_pages_order');
  */
 function cp_can_manage_pages()
 {
-    return current_user_can('manage_options');
+    // Phase 2: the dedicated portal capability, not the broad native
+    // manage_options, authorises the Page Manager and Page Builder. Manager
+    // holds it without becoming a WordPress administrator.
+    return cp_current_user_can('cp_manage_pages');
 }
 
 function cp_require_pages_capability()

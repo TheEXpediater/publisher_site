@@ -40,6 +40,57 @@ function cp_is_protected_owner_user($user = null)
 }
 
 /**
+ * May the current account manage (edit) this target account?
+ *
+ * Phase 2 policy: the Users module is authorised by cp_manage_accounts, but
+ * authority over individual accounts is narrower. The protected Owner is
+ * untouchable. Only the protected Platform Owner may edit Administrator or
+ * Manager accounts - which also means a Manager can never edit their own
+ * account here, so they cannot escalate themselves.
+ */
+function cp_can_manage_account($target)
+{
+    if (!cp_current_user_can('cp_manage_accounts')) {
+        return false;
+    }
+
+    $target = $target instanceof WP_User ? $target : get_userdata(absint($target));
+    if (!$target instanceof WP_User) {
+        return false;
+    }
+
+    if (cp_is_protected_owner_user($target)) {
+        return false;
+    }
+
+    if (cp_is_protected_platform_owner()) {
+        return true;
+    }
+
+    $privileged = ['administrator', cp_manager_role_slug()];
+    return !array_intersect($privileged, (array) $target->roles);
+}
+
+/**
+ * May the current account delete this target account?
+ *
+ * Mirrors cp_can_manage_account() and additionally refuses self-deletion.
+ */
+function cp_can_delete_account($target)
+{
+    $target = $target instanceof WP_User ? $target : get_userdata(absint($target));
+    if (!$target instanceof WP_User) {
+        return false;
+    }
+
+    if (absint($target->ID) === get_current_user_id()) {
+        return false;
+    }
+
+    return cp_can_manage_account($target);
+}
+
+/**
  * User profile photo.
  *
  * Uses a direct file upload (never the WordPress Media Library browser, so
@@ -243,7 +294,6 @@ function cp_handle_user_save()
     $password = cp_post_value('password');
 
     if ($user_id) {
-        cp_require_capability('edit_user', $user_id);
         $target = get_userdata($user_id);
         if (!$target) {
             return ['type' => 'danger', 'message' => __('The selected user no longer exists.', 'client-portal')];
@@ -251,8 +301,8 @@ function cp_handle_user_save()
         if (cp_is_protected_owner_user($target)) {
             return ['type' => 'danger', 'message' => __('This owner account is protected and cannot be modified from the publisher portal.', 'client-portal')];
         }
-        if (in_array('administrator', (array) $target->roles, true) && !current_user_can('manage_options')) {
-            return ['type' => 'danger', 'message' => __('Only administrators can edit administrator accounts.', 'client-portal')];
+        if (!cp_can_manage_account($target)) {
+            return ['type' => 'danger', 'message' => __('You do not have permission to edit this account.', 'client-portal')];
         }
 
         $user_data = ['ID' => $user_id, 'display_name' => $display_name, 'user_email' => $email, 'role' => $role];
@@ -262,7 +312,9 @@ function cp_handle_user_save()
         $result = wp_update_user($user_data);
         $notice_code = 'user-updated';
     } else {
-        cp_require_capability('create_users');
+        if (!cp_current_user_can('cp_manage_accounts')) {
+            return ['type' => 'danger', 'message' => __('You do not have permission to create accounts.', 'client-portal')];
+        }
         $username = sanitize_user(cp_post_value('username'), true);
         if ('' === $password) {
             return ['type' => 'danger', 'message' => __('A password is required for new users.', 'client-portal')];
@@ -358,16 +410,17 @@ function cp_handle_user_request()
     }
 
     if ('edit' === $action) {
-        cp_require_capability('edit_user', $user_id);
+        if (!cp_can_manage_account($target)) {
+            cp_redirect('cp-users', ['cp_error' => 'account-protected']);
+        }
         return $target;
     }
 
-    cp_require_capability('delete_user', $user_id);
     if ($user_id === get_current_user_id()) {
         cp_redirect('cp-users', ['cp_error' => 'self-delete']);
     }
-    if (in_array('administrator', (array) $target->roles, true) && !current_user_can('manage_options')) {
-        cp_redirect('cp-users', ['cp_error' => 'admin-delete']);
+    if (!cp_can_delete_account($target)) {
+        cp_redirect('cp-users', ['cp_error' => 'account-protected']);
     }
 
     require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -381,6 +434,7 @@ function cp_user_request_error()
     $messages = [
         'self-delete' => __('You cannot delete your own account.', 'client-portal'),
         'admin-delete' => __('Only administrators can delete administrator accounts.', 'client-portal'),
+        'account-protected' => __('You do not have permission to modify this account.', 'client-portal'),
         'owner-protected' => __('This owner account is protected and cannot be modified from the publisher portal.', 'client-portal'),
     ];
 
@@ -389,7 +443,7 @@ function cp_user_request_error()
 
 function cp_users_page()
 {
-    cp_require_capability('list_users');
+    cp_require_portal_capability('cp_manage_accounts');
     $editing_user = cp_handle_user_request();
 
     cp_render_page('users', [

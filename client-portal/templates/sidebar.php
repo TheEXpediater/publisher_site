@@ -4,13 +4,20 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/*
+ * Portal navigation is driven entirely by the Phase 1 capabilities, never by
+ * a role name or a native WordPress capability. Hiding a link is not the
+ * security boundary - every destination re-checks the same capability on the
+ * server - but the menu must not advertise modules the account cannot use.
+ */
 $pages = [
-    'cp-dashboard' => ['label' => __('Dashboard', 'client-portal'), 'icon' => 'bi-grid-1x2-fill', 'capability' => 'read'],
-    'cp-articles' => ['label' => __('Articles', 'client-portal'), 'icon' => 'bi-journal-text', 'capability' => 'edit_posts'],
-    'cp-categories' => ['label' => __('Categories', 'client-portal'), 'icon' => 'bi-tags-fill', 'capability' => 'manage_categories'],
-    'cp-users' => ['label' => __('Users', 'client-portal'), 'icon' => 'bi-people-fill', 'capability' => 'list_users'],
-    'cp-analytics' => ['label' => __('Analytics', 'client-portal'), 'icon' => 'bi-bar-chart-fill', 'capability' => 'read'],
-    'cp-settings' => ['label' => __('Settings', 'client-portal'), 'icon' => 'bi-sliders', 'capability' => 'manage_options'],
+    'cp-dashboard' => ['label' => __('Dashboard', 'client-portal'), 'icon' => 'bi-grid-1x2-fill', 'capability' => 'cp_access_portal'],
+    'cp-articles' => ['label' => __('Articles', 'client-portal'), 'icon' => 'bi-journal-text', 'capability' => 'cp_view_articles'],
+    'cp-categories' => ['label' => __('Categories', 'client-portal'), 'icon' => 'bi-tags-fill', 'capability' => 'cp_manage_article_categories'],
+    'cp-users' => ['label' => __('Users', 'client-portal'), 'icon' => 'bi-people-fill', 'capability' => 'cp_manage_accounts'],
+    'cp-analytics' => ['label' => __('Analytics', 'client-portal'), 'icon' => 'bi-bar-chart-fill', 'capability' => 'cp_view_analytics'],
+    'cp-activity' => ['label' => __('Activity Logs', 'client-portal'), 'icon' => 'bi-clock-history', 'capability' => 'cp_view_activity_logs'],
+    'cp-settings' => ['label' => __('Settings', 'client-portal'), 'icon' => 'bi-sliders', 'capability' => 'cp_manage_portal_settings'],
 ];
 ?>
 <div class="cp-sidebar-brand">

@@ -19,7 +19,7 @@ function cp_get_analytics_data()
 
 function cp_analytics_page()
 {
-    cp_require_capability('read');
+    cp_require_portal_capability('cp_view_analytics');
 
     cp_render_page('analytics', [
         'page_title' => __('Analytics', 'client-portal'),

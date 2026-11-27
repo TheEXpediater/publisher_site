@@ -274,7 +274,10 @@ function cp_ajax_save_nav_menu()
         wp_send_json_error(['message' => __('Your session expired. Please reload the page and try again.', 'client-portal')], 403);
     }
 
-    if (!current_user_can('manage_categories')) {
+    // Navigation is its own permission: category management must never imply
+    // the ability to reorder the site's header/footer menus (Editor holds the
+    // former, not the latter).
+    if (!cp_current_user_can('cp_manage_navigation')) {
         wp_send_json_error(['message' => __('You do not have permission to edit the navigation menu.', 'client-portal')], 403);
     }
 

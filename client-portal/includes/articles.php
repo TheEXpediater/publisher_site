@@ -193,16 +193,24 @@ function cp_article_library_query_args($filters, $article_page = 1)
     if (cp_is_author_portal_user()) {
         // Show the complete published library to Authors without exposing drafts/private stories.
         $query_args['post_status'] = ['publish'];
-    } elseif (!current_user_can('edit_others_posts')) {
+    } elseif (!current_user_can('edit_others_posts') && !cp_current_user_can('cp_view_articles')) {
+        // Accounts that cannot review other authors' articles - and are not
+        // portal article reviewers (Manager) - stay scoped to their own posts.
         $query_args['author'] = get_current_user_id();
     }
+
+    /*
+     * Manager holds cp_view_articles but no article-editing capability, so it
+     * gets every article record with its real status and no author scoping,
+     * while the template suppresses every edit/publish/delete control.
+     */
 
     return $query_args;
 }
 
 function cp_articles_page()
 {
-    cp_require_capability('edit_posts');
+    cp_require_portal_capability('cp_view_articles');
 
     $filters = cp_article_list_filters();
     $article_page = cp_current_article_page();
@@ -234,7 +242,8 @@ function cp_articles_page()
         'article_start' => $article_start,
         'article_end' => $article_end,
         'article_max_pages' => $max_pages,
-        'article_library_view_only' => cp_is_author_portal_user(),
+        'article_library_view_only' => cp_article_library_is_view_only(),
+        'article_library_published_only' => cp_article_library_is_published_only(),
         'notice' => cp_request_notice(),
     ]);
     wp_reset_postdata();
@@ -381,7 +390,12 @@ function cp_save_article_builder_post($post = null)
     $homepage_feature_notice = '';
 
     $status = cp_sanitize_status(cp_post_value('status'), 'draft');
-    if ('publish' === $status && !cp_can_publish_directly()) {
+    if (!cp_can_publish_directly()) {
+        /*
+         * An account that cannot publish may only ever save a draft: a crafted
+         * request must not be able to move a draft straight to publish, future,
+         * or private just because the visible control was hidden.
+         */
         $status = 'draft';
     }
 

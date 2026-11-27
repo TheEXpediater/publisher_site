@@ -405,7 +405,9 @@ function cp_ajax_get_analytics_google_data()
         cp_ajax_analytics_google_data_error(__('Your request expired. Please refresh the page and try again.', 'client-portal'), 403);
     }
 
-    if (!current_user_can('read')) {
+    // Analytics data is a dedicated portal permission: Author accounts are
+    // denied here just as they are on the Analytics screen itself.
+    if (!cp_current_user_can('cp_view_analytics')) {
         cp_ajax_analytics_google_data_error(__('You do not have permission to view this data.', 'client-portal'), 403);
     }
 

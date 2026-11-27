@@ -5,27 +5,41 @@ if (!defined('ABSPATH')) {
 }
 
 $active_tab = isset($active_tab) ? sanitize_key($active_tab) : 'preferences';
-$preferences_url = cp_admin_url('cp-settings', ['tab' => 'preferences']);
-$activity_url = cp_admin_url('cp-settings', ['tab' => 'activity']);
+$settings_base = isset($settings_base) ? sanitize_key($settings_base) : 'cp-settings';
+$can_manage_settings = !empty($can_manage_settings);
+$can_view_activity = cp_current_user_can('cp_view_activity_logs');
+$preferences_url = cp_admin_url($settings_base, ['tab' => 'preferences']);
+$activity_url = cp_admin_url($settings_base, 'cp-settings' === $settings_base ? ['tab' => 'activity'] : []);
 ?>
 <div class="cp-page-heading">
     <div>
         <p class="cp-eyebrow"><?php esc_html_e('Configuration', 'client-portal'); ?></p>
-        <h2><?php esc_html_e('Portal Settings', 'client-portal'); ?></h2>
-        <p><?php esc_html_e('Manage publishing preferences and review account activity.', 'client-portal'); ?></p>
+        <h2><?php echo 'activity' === $active_tab ? esc_html__('Activity Logs', 'client-portal') : esc_html__('Portal Settings', 'client-portal'); ?></h2>
+        <p><?php
+            esc_html_e(
+                'activity' === $active_tab
+                    ? 'Review recorded portal activity by account, date, and action.'
+                    : 'Manage publishing preferences and review account activity.',
+                'client-portal'
+            );
+            ?></p>
     </div>
 </div>
 
 <div class="cp-settings-shell">
     <nav class="cp-settings-tabs" aria-label="<?php esc_attr_e('Settings sections', 'client-portal'); ?>">
-        <a class="cp-settings-tab <?php echo 'preferences' === $active_tab ? 'active' : ''; ?>" href="<?php echo esc_url($preferences_url); ?>" <?php if ('preferences' === $active_tab) : ?>aria-current="page"<?php endif; ?>>
-            <i class="bi bi-sliders" aria-hidden="true"></i>
-            <span><?php esc_html_e('Preferences', 'client-portal'); ?></span>
-        </a>
-        <a class="cp-settings-tab <?php echo 'activity' === $active_tab ? 'active' : ''; ?>" href="<?php echo esc_url($activity_url); ?>" <?php if ('activity' === $active_tab) : ?>aria-current="page"<?php endif; ?>>
-            <i class="bi bi-clock-history" aria-hidden="true"></i>
-            <span><?php esc_html_e('Activity Logs', 'client-portal'); ?></span>
-        </a>
+        <?php if ($can_manage_settings) : ?>
+            <a class="cp-settings-tab <?php echo 'preferences' === $active_tab ? 'active' : ''; ?>" href="<?php echo esc_url($preferences_url); ?>" <?php if ('preferences' === $active_tab) : ?>aria-current="page"<?php endif; ?>>
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                <span><?php esc_html_e('Preferences', 'client-portal'); ?></span>
+            </a>
+        <?php endif; ?>
+        <?php if ($can_view_activity) : ?>
+            <a class="cp-settings-tab <?php echo 'activity' === $active_tab ? 'active' : ''; ?>" href="<?php echo esc_url($activity_url); ?>" <?php if ('activity' === $active_tab) : ?>aria-current="page"<?php endif; ?>>
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                <span><?php esc_html_e('Activity Logs', 'client-portal'); ?></span>
+            </a>
+        <?php endif; ?>
     </nav>
 
     <?php if ('preferences' === $active_tab) : ?>
@@ -45,8 +59,8 @@ $activity_url = cp_admin_url('cp-settings', ['tab' => 'activity']);
         ?>
         <section class="cp-card cp-log-filter-card">
             <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
-                <input type="hidden" name="page" value="cp-settings">
-                <input type="hidden" name="tab" value="activity">
+                <input type="hidden" name="page" value="<?php echo esc_attr($settings_base); ?>">
+                <?php if ('cp-settings' === $settings_base) : ?><input type="hidden" name="tab" value="activity"><?php endif; ?>
                 <div class="cp-log-filter-grid">
                     <div>
                         <label class="form-label" for="cp-log-date-from"><?php esc_html_e('From date', 'client-portal'); ?></label>
@@ -161,8 +175,8 @@ $activity_url = cp_admin_url('cp-settings', ['tab' => 'activity']);
                 <?php
                 $large_number = 999999999;
                 $pagination_args = array_filter([
-                    'page' => 'cp-settings',
-                    'tab' => 'activity',
+                    'page' => $settings_base,
+                    'tab' => 'cp-settings' === $settings_base ? 'activity' : '',
                     'log_date_from' => $activity_filters['date_from'],
                     'log_date_to' => $activity_filters['date_to'],
                     'log_action' => $activity_filters['action'],

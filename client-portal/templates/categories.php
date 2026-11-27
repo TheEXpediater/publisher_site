@@ -61,16 +61,19 @@ if (0 === $category_total) {
         <p><?php esc_html_e('Build a clear structure for your publication.', 'client-portal'); ?></p>
     </div>
     <div class="cp-page-heading-actions">
-        <button
-            class="btn btn-outline-primary"
-            type="button"
-            data-bs-toggle="modal"
-            data-bs-target="#cp-menu-modal"
-            data-cp-menu-view
-        >
-            <i class="bi bi-menu-button-wide" aria-hidden="true"></i>
-            <?php esc_html_e('View Menu', 'client-portal'); ?>
-        </button>
+        <?php /* Navigation is a separate permission from category upkeep (Phase 2). */ ?>
+        <?php if (cp_current_user_can('cp_manage_navigation')) : ?>
+            <button
+                class="btn btn-outline-primary"
+                type="button"
+                data-bs-toggle="modal"
+                data-bs-target="#cp-menu-modal"
+                data-cp-menu-view
+            >
+                <i class="bi bi-menu-button-wide" aria-hidden="true"></i>
+                <?php esc_html_e('View Menu', 'client-portal'); ?>
+            </button>
+        <?php endif; ?>
         <?php if (function_exists('cp_can_manage_pages') && cp_can_manage_pages()) : ?>
             <a class="btn btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>">
                 <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
@@ -323,6 +326,7 @@ if (0 === $category_total) {
     </div>
 </div>
 
+<?php if (cp_current_user_can('cp_manage_navigation')) : ?>
 <?php
 $render_nav_typography_fields = static function ($surface, $typography) use ($nav_font_families, $nav_font_sizes) {
     ?>
@@ -467,3 +471,4 @@ $render_nav_typography_fields = static function ($surface, $typography) use ($na
         </div>
     </div>
 </div>
+<?php endif; ?>

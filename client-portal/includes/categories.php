@@ -131,7 +131,7 @@ function cp_handle_category_save()
         return;
     }
 
-    cp_require_capability('manage_categories');
+    cp_require_portal_capability('cp_manage_article_categories');
     check_admin_referer('cp_save_category', 'cp_category_nonce');
 
     $category_page = max(1, absint(cp_post_value('category_page')));
@@ -377,7 +377,7 @@ function cp_handle_category_request()
         return null;
     }
 
-    cp_require_capability('manage_categories');
+    cp_require_portal_capability('cp_manage_article_categories');
     check_admin_referer('cp_' . $action . '_category_' . $category_id);
 
     if ('edit' === $action) {
@@ -414,7 +414,7 @@ function cp_handle_category_request()
 
 function cp_categories_page()
 {
-    cp_require_capability('manage_categories');
+    cp_require_portal_capability('cp_manage_article_categories');
     $editing_category = cp_handle_category_request();
     $category_page = cp_current_category_page();
     $category_per_page = 10;
