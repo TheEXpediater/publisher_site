@@ -332,3 +332,148 @@ Fixture: `101` Author A draft, `102` Author A published, `105` Author A pending,
 * No real WordPress request cycle, session, or browser test was run (no local WordPress runtime, deployment out of scope). The list behaviour was asserted against the generated query args in the harness, not against a live database.
 * WordPress's own `wp_update_post` write path was not executed; the harness verified the authorization decisions that guard it.
 * Staging checks to run before release: sign in as an Author, confirm the draft appears in the table, edit and save it, confirm another author's draft ID and a published ID both return 403, and confirm a tampered `status=publish` POST leaves the article as a draft.
+
+## K. Phase 2.2 — Author Article Library screenshot diagnosis
+
+No PHP, template, JavaScript, or CSS change was made in this phase. The screenshot is explained entirely by a **deployment mismatch**, not by a defect in commit `1720d41`.
+
+### K.1 Root cause
+
+The screenshot was produced by **Hostinger production**, not by this working branch. The live `client-portal` plugin is still the pre-Phase-1 build (version 3.9.9, commit `cb974c3` baseline). It therefore contains none of the Phase 1, Phase 2, or Phase 2.1 work, and it renders exactly the interface in the screenshot.
+
+The "published catalogue / view-only" description and the locked Published filter are the **pre-existing 3.9.9 behaviour**, not leftover state from a failing fix.
+
+### K.2 Evidence that production is stale
+
+Live plugin: `3.9.9`, status `active`, at `~/domains/theenterprise1979.news/public_html/wp-content/plugins/client-portal`.
+
+`templates/articles.php`, `includes/articles.php` and `includes/helpers.php` were downloaded from the live plugin and compared (CRLF-insensitive) against `git show cb974c3:…`. Result: **0 differing lines in all three files**. Production is byte-for-byte the `cb974c3` baseline.
+
+Phase 2 / 2.1 markers present on the live plugin: **none**.
+
+| Symbol | Local branch | Live plugin |
+|---|---|---|
+| `cp_article_library_is_author_scoped()` | present | absent |
+| `cp_author_article_library_statuses()` | present | absent |
+| `cp_can_edit_article_record()` | present | absent |
+| `cp_require_article_edit_permission()` | present | absent |
+| `cp_resolve_article_save_status()` | present | absent |
+| `cp_article_library_is_view_only()` | present (Manager only) | absent |
+| `cp_can_edit_articles()` | present | absent |
+
+The live code that produced the screenshot:
+
+```php
+// includes/articles.php (live, 3.9.9)
+function cp_article_list_filters()
+{
+    // Authors use the Article Library as a read-only catalogue of published stories.
+    $status = cp_is_author_portal_user()
+        ? 'publish'
+        : cp_sanitize_status(cp_get_value('status'), '');
+    ...
+}
+```
+
+```php
+// includes/articles.php (live, 3.9.9)
+if (cp_is_author_portal_user()) {
+    // Show the complete published library to Authors without exposing drafts/private stories.
+    $query_args['post_status'] = ['publish'];   // no author scoping
+}
+```
+
+```php
+// templates/articles.php (live, 3.9.9)
+<input type="hidden" name="status" value="publish">
+<select class="form-select" id="cp-status-filter" disabled><option>Published</option></select>
+...
+<p><?php echo esc_html($article_library_view_only ? __('Browse the published Article Library. Article actions are view-only for Author accounts.') : ...); ?></p>
+```
+
+Those three lines account for every symptom reported: the exact description text, the locked Published filter, the global catalogue, and the absence of the author's own draft.
+
+### K.3 Production data corroborates the screenshot
+
+Read-only WP-CLI counts on production:
+
+| Record set | Count |
+|---|---|
+| Published posts | 36 |
+| Distinct authors of those 36 | 5 |
+| Total drafts | 2 |
+| Drafts owned by user 3 (the only `author`-role account) | 1 |
+| Published posts owned by user 3 | 1 |
+
+36 published posts from 5 different authors is exactly the "Article Library: 36 articles, records belonging to multiple different authors" in the screenshot.
+
+### K.4 Author role detection
+
+Production has exactly one account holding the `author` role (`ID 3`), with `roles = ["author"]` only — no secondary role, so the higher-editorial-role exclusion in `cp_is_author_portal_user()` does not apply and multi-role misdetection is ruled out. Under the Phase 2.1 code this account resolves to Author-scoped: it would see **2** articles (its own 1 draft + 1 published), not 36.
+
+### K.5 The old Published default is not a cache problem
+
+Because the updated files are not present on the server at all, PHP OPcache, object cache, Hostinger page cache, and browser cache are not implicated. There is nothing newer to cache. No cache was cleared and no production configuration was touched.
+
+### K.6 Local branch behaviour (static verification)
+
+Verified by reading the working-branch source:
+
+| Requirement | Local implementation | Result |
+|---|---|---|
+| Default filter is All My Articles | author select first option value `""`, label "All your articles"; no hidden `status` input | pass |
+| Filter options are All / Draft / Published | author-scoped select renders exactly those three | pass |
+| Default is not `status=publish` | `cp_article_list_filters()` only sanitizes the requested status and drops unsupported values | pass |
+| Author query scoped by user ID | `$query_args['author'] = get_current_user_id()` set unconditionally in the author-scoped branch | pass |
+| Default statuses include own drafts | `post_status` defaults to `cp_author_article_library_statuses()` = `publish`, `draft`, `pending` | pass |
+| Other authors' drafts cannot leak | `author` is taken from the session, never from the request; no request parameter can override it | pass |
+| Search/category filters keep ownership | `author` is applied after `s`/`cat` are set | pass |
+| Edit only own drafts | `cp_can_edit_article_record()` = `current_user_can('edit_post', $id)` + status in `draft`/`pending` | pass |
+| Published own article is read-only | status check denies non-draft/pending | pass |
+| Publish/Schedule hidden for Author | `$can_publish_article = cp_can_publish_directly()` → false for Author | pass |
+| Direct-URL save refused | `cp_require_article_edit_permission()` in the edit page and the save handler | pass |
+| Count reflects permitted records only | `article_total` comes from the scoped `WP_Query` | pass |
+
+### K.7 Tests actually run in this phase
+
+| Check | Result |
+|---|---|
+| `git status` / branch confirmation | clean apart from the pre-existing untracked `wallpaper-newsletter.jpg`; branch `feature/phase-2-access-enforcement` |
+| `git cat-file -t 1720d41` | `commit` — present in the working branch |
+| Live plugin version/status | `3.9.9`, `active` |
+| Live-vs-`cb974c3` diff of the three article files | 0 differing lines (stale deployment proven) |
+| `php -l` on `templates/articles.php`, `includes/articles.php`, `includes/helpers.php`, `templates/article-builder.php` (server PHP CLI) | no syntax errors |
+| `git diff --check` | exit 0 |
+
+Not run, and not claimable: any browser or live-WordPress render of the corrected Author library, because the corrected code is not installed anywhere that has a WordPress runtime.
+
+### K.8 Remaining staging tests
+
+After the branch is released and deployed, on a staging or production install carrying `1720d41`:
+
+1. Sign in as the `author`-role account and confirm the page reads "Your own articles only…" and shows **2** articles (1 draft, 1 published), not 36.
+2. Confirm the Status dropdown is enabled, defaults to "All your articles", and offers Draft and Published.
+3. Select Draft → only the author's draft; select Published → only the author's published article.
+4. Rename/append `&author=<other id>` and `&status=publish` to the URL and confirm the result set does not change ownership.
+5. Open the author's draft via Edit and save it; confirm it stays a draft.
+6. Attempt the published article's edit URL and another author's draft ID; both must return 403.
+7. Repeat in reverse with a second author account.
+8. Confirm an Editor still sees all 36 records with edit controls.
+
+### K.9 Branch and commits
+
+Branch: `feature/phase-2-access-enforcement`. Code commits unchanged: `94f4141`, `dee4689`, `e03dc1c`, `a24879c`, `1720d41`; report commits `a24879c` and `1008385`. This phase adds only documentation — no history was reset or rewritten.
+
+### K.10 Production and backup safety
+
+* Production files: not modified; only read (`cat`, `grep`, `md5sum`, `wp plugin get`, `wp post list --format=count`, `wp user list`).
+* Production database: no users, roles, posts, or options changed.
+* Protected Owner account: untouched.
+* `main` and `origin/main`: still `cb974c3`.
+* Backup branch `backup/hostinger-live-client-portal-3.9.9-20261127-2153`: still `53c3fcb`, untouched.
+* Nothing pushed, nothing deployed.
+
+### K.11 Observation for the next change (not applied)
+
+`cp_author_article_library_statuses()` includes `pending`, but `pending` is produced nowhere in the plugin — no code path stores it and `cp_resolve_article_save_status()` forces `draft` for Authors. The dropdown already matches the required All / Draft / Published set. Trimming `pending` from the list would make the code match Section 5 of the brief exactly; it is left in place here because this phase was scoped to diagnosis and no behaviour depends on it.
+
