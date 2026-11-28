@@ -309,6 +309,39 @@
         });
     }
 
+    function initBootstrapDropdowns() {
+        if (!window.bootstrap || !window.bootstrap.Dropdown) {
+            return;
+        }
+
+        document.querySelectorAll('[data-bs-toggle="dropdown"]').forEach(function (toggle) {
+            new window.bootstrap.Dropdown(toggle, {
+                boundary: 'viewport',
+                popperConfig: function (defaultConfig) {
+                    return Object.assign({}, defaultConfig, { strategy: 'fixed' });
+                }
+            });
+        });
+    }
+
+    function initDraftAccessModal(app) {
+        var modalElement = document.getElementById('cp-draft-access-modal');
+        var modal = modalElement && window.bootstrap && window.bootstrap.Modal
+            ? new window.bootstrap.Modal(modalElement)
+            : null;
+
+        if (!modal) {
+            return;
+        }
+
+        app.querySelectorAll('[data-cp-draft-access-denied]').forEach(function (trigger) {
+            trigger.addEventListener('click', function (event) {
+                event.preventDefault();
+                modal.show();
+            });
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         var app = document.querySelector('.cp-app');
         if (!app) {
@@ -337,6 +370,8 @@
 
         initConfirmModal(app);
         initActivityLogModal(app);
+        initBootstrapDropdowns();
+        initDraftAccessModal(app);
 
         document.addEventListener('keydown', function (event) {
             if ('Escape' === event.key) {

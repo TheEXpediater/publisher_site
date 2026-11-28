@@ -94,7 +94,7 @@ function cp_is_portal_page($page = '')
 
 function cp_is_active_page($slug)
 {
-    if ('cp-articles' === $slug && in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit'], true)) {
+    if ('cp-articles' === $slug && in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view'], true)) {
         return 'active';
     }
 
@@ -103,7 +103,7 @@ function cp_is_active_page($slug)
 
 function cp_portal_pages()
 {
-    return ['cp-dashboard', 'cp-articles', 'cp-article-create', 'cp-article-edit', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
+    return ['cp-dashboard', 'cp-articles', 'cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
 }
 
 function cp_wordpress_access_email()
@@ -542,9 +542,9 @@ function cp_redirect($page, $args = [])
 /**
  * Article counts for the dashboard.
  *
- * Passing an author ID scopes every number to that account's own articles,
- * which is what the Author dashboard requires (own drafts only, never
- * another author's private drafts or site-wide totals).
+ * Passing an author ID scopes every number to that account's own articles.
+ * The dashboard now always requests the publication-wide totals; the scoped
+ * form is kept for any future per-author summary.
  */
 function cp_article_counts($author_id = 0)
 {
@@ -590,8 +590,8 @@ function cp_article_counts($author_id = 0)
  * Dashboard statistics.
  *
  * $author_id scopes the article numbers to one account. $include_site_totals
- * controls the site-wide account/category numbers, which are not exposed to
- * Author accounts.
+ * controls the site-wide account/category numbers; the dashboard now includes
+ * them for every portal role, including read-only Author accounts.
  */
 function cp_dashboard_statistics($author_id = 0, $include_site_totals = true)
 {
@@ -775,33 +775,25 @@ function cp_resolve_article_save_status($requested)
 }
 
 /**
- * The Article Library is read-only for Manager (all records, no actions).
- * Authors get their own scoped library instead.
+ * The Article Library is read-only for Manager (all records, no actions) and
+ * for Author accounts, which browse the same site-wide listing without any
+ * create/edit/publish/delete control.
  */
 function cp_article_library_is_view_only()
 {
-    return !cp_can_edit_articles();
+    return cp_article_library_is_author_read_only() || !cp_can_edit_articles();
 }
 
 /**
- * Authors use the Article Library as their own workspace: it is scoped to the
- * logged-in account and must never expose another account's posts.
+ * Authors browse the global Article Library read-only.
+ *
+ * The listing itself is not scoped to the signed-in author; the ownership
+ * checks in cp_can_edit_article_record() and the publish/delete handlers still
+ * decide what a crafted direct request may change.
  */
-function cp_article_library_is_author_scoped()
+function cp_article_library_is_author_read_only()
 {
     return cp_is_author_portal_user();
-}
-
-/**
- * Post statuses an Author may see and filter in their own Article Library.
- *
- * Published articles stay available as a read-only catalogue; drafts are the
- * articles they are allowed to reopen. Private posts are excluded because the
- * Author workflow never creates them.
- */
-function cp_author_article_library_statuses()
-{
-    return ['publish', 'draft', 'pending'];
 }
 
 /**

@@ -397,7 +397,6 @@
             var title = card.querySelector('[data-cp-feature-title]');
             var category = card.querySelector('[data-cp-feature-category]');
             var meta = card.querySelector('[data-cp-feature-meta]');
-            var links = card.querySelector('[data-cp-feature-links]');
             var thumb = card.querySelector('[data-cp-feature-thumb]');
 
             card.setAttribute('data-current-feature-id', article && article.id ? String(article.id) : '0');
@@ -433,12 +432,7 @@
                 meta.appendChild(separator);
                 meta.appendChild(date);
 
-                links.hidden = false;
-                links.textContent = '';
-                links.appendChild(link(article.permalink, strings.viewArticle || 'View Article', true));
-                if (article.editUrl) {
-                    links.appendChild(link(article.editUrl, strings.editArticle || 'Edit Article', false));
-                }
+                updateDropdownActions(article);
                 openButton.textContent = strings.change || 'Change Featured Article';
                 if (clearOpenButton) {
                     clearOpenButton.hidden = false;
@@ -453,11 +447,73 @@
             category.textContent = '';
             title.textContent = 'No manual homepage feature selected';
             meta.textContent = strings.fallback || 'The newest published Enterprise article will appear until another article is selected.';
-            links.hidden = true;
-            links.textContent = '';
+            updateDropdownActions(null);
             openButton.textContent = strings.choose || 'Choose Featured Article';
             if (clearOpenButton) {
                 clearOpenButton.hidden = true;
+            }
+        }
+
+        /**
+         * Keeps the dropdown's View Article / Edit Article entries in sync with
+         * the currently featured article. The article summary itself never
+         * renders duplicate text links; those actions live only in the menu.
+         */
+        function updateDropdownActions(article) {
+            var menu = card.querySelector('.dropdown-menu');
+            if (!menu) {
+                return;
+            }
+
+            var hasArticle = Boolean(article && article.id);
+            var viewItem = menu.querySelector('[data-cp-feature-dropdown-view]');
+            var editItem = menu.querySelector('[data-cp-feature-dropdown-edit]');
+
+            if (!hasArticle) {
+                if (viewItem) {
+                    viewItem.remove();
+                }
+                if (editItem) {
+                    editItem.remove();
+                }
+                return;
+            }
+
+            if (article.permalink) {
+                if (!viewItem) {
+                    viewItem = document.createElement('li');
+                    viewItem.setAttribute('data-cp-feature-dropdown-view', '');
+                    viewItem.appendChild(dropdownLink(article.permalink, strings.viewArticle || 'View Article', 'bi-box-arrow-up-right', true));
+                    menu.insertBefore(viewItem, menu.firstChild);
+                } else {
+                    var viewLink = viewItem.querySelector('a');
+                    if (viewLink) {
+                        viewLink.href = article.permalink;
+                    }
+                }
+            } else if (viewItem) {
+                viewItem.remove();
+                viewItem = null;
+            }
+
+            if (article.editUrl) {
+                if (!editItem) {
+                    editItem = document.createElement('li');
+                    editItem.setAttribute('data-cp-feature-dropdown-edit', '');
+                    editItem.appendChild(dropdownLink(article.editUrl, strings.editArticle || 'Edit Article', 'bi-pencil', false));
+                    if (viewItem && viewItem.nextSibling) {
+                        menu.insertBefore(editItem, viewItem.nextSibling);
+                    } else {
+                        menu.insertBefore(editItem, menu.firstChild);
+                    }
+                } else {
+                    var editLink = editItem.querySelector('a');
+                    if (editLink) {
+                        editLink.href = article.editUrl;
+                    }
+                }
+            } else if (editItem) {
+                editItem.remove();
             }
         }
 
@@ -629,14 +685,22 @@
         return element ? element.textContent.trim() : '';
     }
 
-    function link(url, label, external) {
+    function dropdownLink(url, label, iconClass, external) {
         var anchor = document.createElement('a');
+        anchor.className = 'dropdown-item';
         anchor.href = url || '#';
-        anchor.textContent = label;
         if (external) {
             anchor.target = '_blank';
-            anchor.rel = 'noopener';
+            anchor.rel = 'noopener noreferrer';
         }
+
+        var icon = document.createElement('i');
+        icon.className = 'bi ' + iconClass;
+        icon.setAttribute('aria-hidden', 'true');
+
+        anchor.appendChild(icon);
+        anchor.appendChild(document.createTextNode(' ' + label));
+
         return anchor;
     }
 

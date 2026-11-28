@@ -8,29 +8,20 @@ function cp_dashboard_page()
 {
     cp_require_portal_capability('cp_access_portal');
 
-    $user = wp_get_current_user();
-    $is_author = cp_is_author_portal_user($user);
-
     /*
-     * Author: own articles only, own drafts only, no site-wide account or
-     * category totals. Manager/Editor/Owner: publication-wide overview.
+     * Every portal role - including Author - reads the same publication-wide
+     * overview. Authors only lose the mutation controls; the numbers and the
+     * recent-article list stay site-wide and read-only.
      */
-    $stats = cp_dashboard_statistics($is_author ? $user->ID : 0, !$is_author);
+    $stats = cp_dashboard_statistics(0, true);
 
     $recent_args = [
         'post_type' => 'post',
         'posts_per_page' => 5,
         'orderby' => 'date',
         'order' => 'DESC',
+        'post_status' => cp_current_user_can('cp_view_articles') ? ['publish', 'draft', 'private'] : ['publish'],
     ];
-    if ($is_author) {
-        $recent_args['author'] = $user->ID;
-        $recent_args['post_status'] = ['publish', 'draft', 'private'];
-    } elseif (cp_current_user_can('cp_view_articles')) {
-        $recent_args['post_status'] = ['publish', 'draft', 'private'];
-    } else {
-        $recent_args['post_status'] = ['publish'];
-    }
     $stats['recent_articles'] = get_posts($recent_args);
 
     $can_manage_homepage_feature = cp_can_manage_homepage_feature();
@@ -38,7 +29,7 @@ function cp_dashboard_page()
     cp_render_page('dashboard', [
         'page_title' => __('Dashboard', 'client-portal'),
         'stats' => $stats,
-        'show_site_stats' => !$is_author,
+        'show_site_stats' => true,
         'homepage_feature' => cp_get_homepage_featured_article(),
         'homepage_feature_categories' => $can_manage_homepage_feature ? cp_dashboard_homepage_feature_categories() : [],
         'can_manage_homepage_feature' => $can_manage_homepage_feature,

@@ -25,6 +25,7 @@ function cp_register_admin_menu()
     add_submenu_page('cp-dashboard', __('Articles', 'client-portal'), __('Articles', 'client-portal'), 'cp_view_articles', 'cp-articles', 'cp_articles_page');
     add_submenu_page(null, __('Create Article', 'client-portal'), __('Create Article', 'client-portal'), 'edit_posts', 'cp-article-create', 'cp_article_create_page');
     add_submenu_page(null, __('Edit Article', 'client-portal'), __('Edit Article', 'client-portal'), 'edit_posts', 'cp-article-edit', 'cp_article_edit_page');
+    add_submenu_page(null, __('View Article', 'client-portal'), __('View Article', 'client-portal'), 'cp_view_articles', 'cp-article-view', 'cp_article_view_page');
     add_submenu_page('cp-dashboard', __('Categories', 'client-portal'), __('Categories', 'client-portal'), 'cp_manage_article_categories', 'cp-categories', 'cp_categories_page');
     add_submenu_page(null, __('Pages', 'client-portal'), __('Pages', 'client-portal'), 'cp_manage_pages', 'cp-pages', 'cp_pages_page');
     add_submenu_page(null, __('Add Page', 'client-portal'), __('Add Page', 'client-portal'), 'cp_manage_pages', 'cp-page-create', 'cp_page_create_page');
@@ -55,7 +56,7 @@ function cp_hide_default_admin_menus()
 
 function cp_portal_parent_menu($parent_file)
 {
-    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
+    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
         return 'cp-dashboard';
     }
 
@@ -64,7 +65,7 @@ function cp_portal_parent_menu($parent_file)
 
 function cp_portal_submenu_highlight($submenu_file)
 {
-    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit'], true)) {
+    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view'], true)) {
         return 'cp-articles';
     }
 

@@ -97,6 +97,38 @@ body.cp-portal-only-shell .cp-app .cp-toast-region { top: 18px; }
 .cp-app .cp-table tbody tr:hover td { background: #fcfcfd; }
 .cp-app .cp-table-subtitle { display: block; max-width: 320px; margin-top: 3px; overflow: hidden; color: var(--cp-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .cp-app .cp-actions { display: flex; gap: 6px; white-space: nowrap; }
+/* Primary action buttons (e.g. Create Article) keep white label text in every state. */
+.cp-app .btn-primary,
+.cp-app .btn-primary:hover,
+.cp-app .btn-primary:focus,
+.cp-app .btn-primary:active,
+.cp-app .btn-primary.active,
+.cp-app .btn-primary:focus-visible,
+.cp-app .cp-card-header > a.btn-primary,
+.cp-app .cp-card-header > a.btn-primary:hover,
+.cp-app .cp-card-header > a.btn-primary:focus,
+.cp-app .cp-card-header > a.btn-primary:active,
+.cp-app .cp-card-header > a.btn-primary:focus-visible { color: #ffffff; }
+/* Compact icon-only action buttons (article edit link + overflow toggles). */
+.cp-app .cp-actions .cp-article-edit-button,
+.cp-app .cp-actions .cp-article-overflow-button,
+.cp-app .cp-homepage-feature-menu {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    gap: 0;
+    flex: 0 0 34px;
+    border-radius: 9px;
+    line-height: 1;
+}
+.cp-app .cp-actions .cp-article-edit-button i,
+.cp-app .cp-actions .cp-article-overflow-button i,
+.cp-app .cp-homepage-feature-menu i { font-size: 15px; line-height: 1; }
+.cp-app .cp-actions .cp-article-overflow-button::after,
+.cp-app .cp-homepage-feature-menu::after { display: none; content: none; }
+.cp-app .cp-homepage-feature-header-actions { display: flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; margin-left: auto; }
 .cp-app .cp-badge, .cp-app .cp-role-badge { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .cp-app .cp-badge-success { color: #027a48; background: #ecfdf3; }
 .cp-app .cp-badge-warning { color: #b54708; background: #fffaeb; }

@@ -118,11 +118,6 @@ function cp_article_list_filters()
 {
     $status = cp_sanitize_status(cp_get_value('status'), '');
 
-    // Authors may only filter within the statuses visible to their own library.
-    if (cp_article_library_is_author_scoped() && '' !== $status && !in_array($status, cp_author_article_library_statuses(), true)) {
-        $status = '';
-    }
-
     return [
         'search' => sanitize_text_field(trim(cp_get_value('article_search'))),
         'status' => $status,
@@ -192,26 +187,17 @@ function cp_article_library_query_args($filters, $article_page = 1)
         $query_args['cat'] = absint($filters['category']);
     }
 
-    if (cp_article_library_is_author_scoped()) {
-        /*
-         * Author: scoped to the logged-in account by author ID. Their own
-         * published articles and their own drafts are both listed, while
-         * another account's drafts/private posts can never be returned.
-         */
-        $query_args['author'] = get_current_user_id();
-        $query_args['post_status'] = !empty($filters['status'])
-            ? $filters['status']
-            : cp_author_article_library_statuses();
-    } elseif (!current_user_can('edit_others_posts') && !cp_current_user_can('cp_view_articles')) {
+    if (!current_user_can('edit_others_posts') && !cp_current_user_can('cp_view_articles')) {
         // Accounts that cannot review other authors' articles - and are not
-        // portal article reviewers (Manager) - stay scoped to their own posts.
+        // portal article viewers - stay scoped to their own posts.
         $query_args['author'] = get_current_user_id();
     }
 
     /*
-     * Manager holds cp_view_articles but no article-editing capability, so it
-     * gets every article record with its real status and no author scoping,
-     * while the template suppresses every edit/publish/delete control.
+     * Manager, Editor, Owner, and Author all read the same site-wide library
+     * with real statuses and no author scoping. Author and Manager are
+     * read-only there: the template suppresses every edit/publish/delete
+     * control while the server-side handlers keep their own checks.
      */
 
     return $query_args;
@@ -252,10 +238,37 @@ function cp_articles_page()
         'article_end' => $article_end,
         'article_max_pages' => $max_pages,
         'article_library_view_only' => cp_article_library_is_view_only(),
-        'article_library_author_scoped' => cp_article_library_is_author_scoped(),
+        'article_library_author_read_only' => cp_article_library_is_author_read_only(),
         'notice' => cp_request_notice(),
     ]);
     wp_reset_postdata();
+}
+
+function cp_article_view_page()
+{
+    cp_require_portal_capability('cp_view_articles');
+
+    $article_id = absint(cp_get_value('id'));
+    $post = $article_id ? get_post($article_id) : null;
+
+    if (!$post instanceof WP_Post || 'post' !== $post->post_type) {
+        cp_set_temporary_notice('danger', __('The article could not be found.', 'client-portal'));
+        cp_redirect('cp-articles');
+    }
+
+    if ('publish' !== $post->post_status && cp_is_author_portal_user() && !cp_can_edit_article_record($post)) {
+        cp_set_temporary_notice('danger', __('You do not have access to this draft.', 'client-portal'));
+        cp_redirect('cp-articles');
+    }
+
+    cp_render_page('article-view', [
+        'page_title' => __('View Article', 'client-portal'),
+        'article' => $post,
+        'article_blocks' => cp_render_article_blocks(cp_get_article_blocks_for_editor($post)),
+        'article_hero' => cp_get_article_hero_image($post),
+        'article_categories' => get_the_category($post->ID),
+        'notice' => cp_request_notice(),
+    ]);
 }
 
 function cp_article_create_page()

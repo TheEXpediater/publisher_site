@@ -5,8 +5,8 @@ if (!defined('ABSPATH')) {
 }
 
 /*
- * Author accounts only ever receive their own article numbers - the site-wide
- * account and category totals are omitted rather than displayed as zero.
+ * Every portal role sees the same site-wide overview. Only the action
+ * controls (featured-article management) differ by capability.
  */
 $show_site_stats = !empty($show_site_stats);
 $cards = [
@@ -22,6 +22,9 @@ $homepage_feature = isset($homepage_feature) && $homepage_feature instanceof WP_
 $homepage_feature_categories = isset($homepage_feature_categories) && is_array($homepage_feature_categories) ? $homepage_feature_categories : [];
 $can_manage_homepage_feature = !empty($can_manage_homepage_feature);
 $homepage_feature_id = $homepage_feature instanceof WP_Post ? absint($homepage_feature->ID) : 0;
+$homepage_feature_can_view = $homepage_feature_id && get_permalink($homepage_feature);
+$homepage_feature_can_edit = $homepage_feature instanceof WP_Post && current_user_can('edit_post', $homepage_feature->ID);
+$has_homepage_feature_actions = $can_manage_homepage_feature || $homepage_feature_can_view || $homepage_feature_can_edit;
 $publication_name = cp_get_publication_name();
 ?>
 <?php cp_render_admin_notice(isset($notice) ? $notice : null); ?>
@@ -31,9 +34,6 @@ $publication_name = cp_get_publication_name();
         <h2><?php esc_html_e('Publishing at a glance', 'client-portal'); ?></h2>
         <p><?php esc_html_e('A live summary of your publication workspace.', 'client-portal'); ?></p>
     </div>
-    <?php if (current_user_can('edit_posts')) : ?>
-        <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-article-create')); ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Create Article', 'client-portal'); ?></a>
-    <?php endif; ?>
 </div>
 <div class="cp-stat-grid">
     <?php foreach ($cards as $card) : ?>
@@ -49,6 +49,27 @@ $publication_name = cp_get_publication_name();
             <h3><?php esc_html_e('Homepage Featured Article', 'client-portal'); ?></h3>
             <p><?php esc_html_e('The selected article appears as the large lead story on the public homepage.', 'client-portal'); ?></p>
         </div>
+        <?php if ($has_homepage_feature_actions) : ?>
+            <div class="cp-homepage-feature-header-actions">
+                <div class="dropdown">
+                    <button type="button" class="btn btn-sm btn-outline-secondary cp-homepage-feature-menu" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<?php esc_attr_e('Featured article actions', 'client-portal'); ?>"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <?php if ($homepage_feature_can_view) : ?>
+                            <li data-cp-feature-dropdown-view><a class="dropdown-item" href="<?php echo esc_url(get_permalink($homepage_feature)); ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Article', 'client-portal'); ?></a></li>
+                        <?php endif; ?>
+                        <?php if ($homepage_feature_can_edit) : ?>
+                            <li data-cp-feature-dropdown-edit><a class="dropdown-item" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $homepage_feature->ID])); ?>"><i class="bi bi-pencil" aria-hidden="true"></i> <?php esc_html_e('Edit Article', 'client-portal'); ?></a></li>
+                        <?php endif; ?>
+                        <?php if ($can_manage_homepage_feature) : ?>
+                        <li data-cp-feature-dropdown-change><button type="button" class="dropdown-item" data-cp-feature-picker-open><?php echo esc_html($homepage_feature_id ? __('Change Featured Article', 'client-portal') : __('Choose Featured Article', 'client-portal')); ?></button></li>
+                        <?php endif; ?>
+                        <?php if ($can_manage_homepage_feature) : ?>
+                        <li data-cp-feature-dropdown-clear><button type="button" class="dropdown-item text-danger" data-cp-feature-clear-open<?php if (!$homepage_feature_id) : ?> hidden<?php endif; ?>><?php esc_html_e('Clear Feature', 'client-portal'); ?></button></li>
+                        <?php endif; ?>
+                    </ul>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
     <div class="cp-homepage-feature-inline-notice" data-cp-feature-notice role="status" aria-live="polite" hidden></div>
     <div class="cp-homepage-feature-body">
@@ -69,29 +90,15 @@ $publication_name = cp_get_publication_name();
                         <span aria-hidden="true">&middot;</span>
                         <time data-cp-feature-date datetime="<?php echo esc_attr(get_the_date('c', $homepage_feature)); ?>"><?php echo esc_html(get_the_date('', $homepage_feature)); ?></time>
                     </p>
-                    <div class="cp-homepage-feature-links" data-cp-feature-links>
-                        <a href="<?php echo esc_url(get_permalink($homepage_feature)); ?>" target="_blank" rel="noopener"><?php esc_html_e('View Article', 'client-portal'); ?></a>
-                        <?php if (current_user_can('edit_post', $homepage_feature->ID)) : ?>
-                            <a href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $homepage_feature->ID])); ?>"><?php esc_html_e('Edit Article', 'client-portal'); ?></a>
-                        <?php endif; ?>
-                    </div>
                 <?php else : ?>
                     <span class="cp-homepage-feature-kicker" data-cp-feature-category hidden></span>
                     <h4 data-cp-feature-title><?php esc_html_e('No manual homepage feature selected', 'client-portal'); ?></h4>
                     <p data-cp-feature-meta><?php esc_html_e('The homepage can temporarily show the newest published Enterprise article until an editor or administrator selects one.', 'client-portal'); ?></p>
-                    <div class="cp-homepage-feature-links" data-cp-feature-links hidden></div>
                 <?php endif; ?>
             </div>
         </div>
 
-        <?php if ($can_manage_homepage_feature) : ?>
-            <div class="cp-homepage-feature-controls">
-                <button type="button" class="btn btn-primary" data-cp-feature-picker-open><?php echo esc_html($homepage_feature_id ? __('Change Featured Article', 'client-portal') : __('Choose Featured Article', 'client-portal')); ?></button>
-                <button type="button" class="btn btn-outline-danger" data-cp-feature-clear-open<?php if (!$homepage_feature_id) : ?> hidden<?php endif; ?>><?php esc_html_e('Clear Featured Article', 'client-portal'); ?></button>
-            </div>
-        <?php else : ?>
-            <p class="cp-homepage-feature-permission"><?php esc_html_e('Only editors and administrators may select the homepage featured article.', 'client-portal'); ?></p>
-        <?php endif; ?>
+
     </div>
 </section>
 <?php if ($can_manage_homepage_feature) : ?>

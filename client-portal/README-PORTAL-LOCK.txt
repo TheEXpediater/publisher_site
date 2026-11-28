@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.10.0
+Enterprise1979 Publisher Portal 3.11.0
 
 WordPress owner account
 enterpriseenteng@gmail.com
@@ -290,3 +290,11 @@ Version 3.8.5 single-article alignment refinement:
 - WordPress administration remains restricted to the protected Owner; all other accounts stay inside the Publisher Portal.
 - Article, Category, Page Builder, Staff, navigation, analytics data, login limiter, logout, password reset, and frontend rendering behaviour are otherwise unchanged.
 - Verification status for this staging candidate: PHP syntax checks, diff checks, and an executable role-logic harness pass. Real WordPress staging tests (role migration, login sessions, Author ownership, direct-URL/AJAX authorisation, browser screenshots) have not yet been run, and this build has not been deployed to production.
+
+3.10.1 Role-based dashboard and article visibility
+- Removes the "Only editors and administrators may select the homepage featured article." denial message from the dashboard. Accounts without the existing featured-article permission now simply see the current featured article and its details, with no Change/Clear controls and no apology text. The picker markup, AJAX handlers, admin-post handlers, nonce checks, and cp_can_manage_homepage_feature() are unchanged, so the server remains the authority for every featured-article action.
+- The dashboard overview is now site-wide for every portal role, including Author: total, published, and draft counts, account and category totals, and the latest five articles across the publication. Authors receive these read-only; they hold no mutation controls on the overview.
+- Authors now read the global Article page: the query no longer forces author = current user, so every author's articles appear with their real titles, status, author, category, and date. Authors are read-only there - Create Article, Edit, Publish, and Delete controls are not rendered, and the status filter now matches the global All statuses list.
+- Adds a read-only article detail screen (cp-article-view) so any portal role can open a draft or private article from the listing. It shows title, status, author, date, category, hero image, and rendered blocks, with no save/edit actions. Published rows keep their existing public View link; every other row links to this screen.
+- No change to role definitions, capability grants, ownership checks, article save/publish/delete handlers, or direct-request authorisation: Authors still cannot publish, cannot edit published articles, and cannot edit another account's article, and those rules continue to be enforced server-side rather than by hidden controls.
+- No change to Categories, Pages, Page Builder, Staff, navigation, Analytics, Activity Logs, Users, Settings, login limiter, or any public frontend rendering.
