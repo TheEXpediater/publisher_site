@@ -883,14 +883,45 @@
             insertToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         }
 
+        /*
+         * Focusing a <select> can leave the editor with a collapsed selection
+         * by the time its change event runs, which would only style future
+         * typing. Remember the highlighted range while the control is pressed
+         * and re-apply it before formatting.
+         */
+        var pendingToolbarRange = null;
+        var lastTextRange = null;
+
+        function rememberToolbarRange() {
+            if (!editor) {
+                return;
+            }
+            var selection = editor.state.selection;
+            var candidate = selection.from !== selection.to
+                ? { from: selection.from, to: selection.to, at: Date.now() }
+                : lastTextRange;
+            // Ignore a range the author left long ago; a stale range must not
+            // suddenly re-select and restyle other text.
+            pendingToolbarRange = candidate && (Date.now() - candidate.at) < 4000 ? candidate : null;
+        }
+
+        function focusWithPendingRange() {
+            var chain = editor.chain().focus();
+            if (pendingToolbarRange && editor.state.selection.empty) {
+                chain.setTextSelection(pendingToolbarRange);
+            }
+            pendingToolbarRange = null;
+            return chain;
+        }
+
         function applyFontFamily(value) {
             if (!editor) {
                 return;
             }
             if (!value) {
-                editor.chain().focus().unsetFontFamily().run();
+                focusWithPendingRange().unsetFontFamily().run();
             } else {
-                editor.chain().focus().setFontFamily(value).run();
+                focusWithPendingRange().setFontFamily(value).run();
             }
             refreshToolbar();
             markDirty();
@@ -901,15 +932,30 @@
                 return;
             }
             if (!value) {
-                editor.chain().focus().unsetFontSize().run();
+                focusWithPendingRange().unsetFontSize().run();
             } else {
-                editor.chain().focus().setFontSize(value).run();
+                focusWithPendingRange().setFontSize(value).run();
             }
             refreshToolbar();
             markDirty();
         }
 
         function bindToolbar() {
+            /*
+             * Keep the editor focused (and its selection intact) when a
+             * toolbar button is pressed. Without this the clicked button keeps
+             * keyboard focus, so the next Enter re-activates the last command
+             * instead of editing the document.
+             */
+            if (toolbar) {
+                toolbar.addEventListener('mousedown', function (event) {
+                    var button = event.target && event.target.closest ? event.target.closest('button') : null;
+                    if (button && toolbar.contains(button)) {
+                        event.preventDefault();
+                    }
+                });
+            }
+
             toolbarButtons.forEach(function (button) {
                 button.addEventListener('click', function () {
                     runCommand(button.getAttribute('data-cp-cmd'));
@@ -986,12 +1032,16 @@
             }
 
             if (fontSelect) {
+                fontSelect.addEventListener('mousedown', rememberToolbarRange);
+                fontSelect.addEventListener('focus', rememberToolbarRange);
                 fontSelect.addEventListener('change', function () {
                     applyFontFamily(fontSelect.value);
                 });
             }
 
             if (sizeSelect) {
+                sizeSelect.addEventListener('mousedown', rememberToolbarRange);
+                sizeSelect.addEventListener('focus', rememberToolbarRange);
                 sizeSelect.addEventListener('change', function () {
                     applyFontSize(sizeSelect.value);
                 });
@@ -1095,6 +1145,12 @@
                 enableEditorFallback();
                 return;
             }
+            editor.on('selectionUpdate', function () {
+                var selection = editor.state.selection;
+                if (selection.from !== selection.to) {
+                    lastTextRange = { from: selection.from, to: selection.to, at: Date.now() };
+                }
+            });
             editorMount.hidden = false;
             if (draftInput) {
                 draftInput.hidden = true;
@@ -1266,6 +1322,21 @@
             };
         }
 
+        function nestedTableBlocks(node) {
+            var tables = [];
+            (node.content || []).forEach(function (child) {
+                if ('table' === child.type) {
+                    var table = tableBlock(child);
+                    if (table) {
+                        tables.push(table);
+                    }
+                    return;
+                }
+                tables = tables.concat(nestedTableBlocks(child));
+            });
+            return tables;
+        }
+
         function editorBlocks(json) {
             var blocks = [];
             var nodes = (json && json.content) || [];
@@ -1311,6 +1382,10 @@
                 }
                 if ('bulletList' === node.type || 'orderedList' === node.type) {
                     blocks.push({ type: 'paragraph', content: listHtml(node) });
+                    // The editor allows a table to be inserted while the cursor
+                    // sits in a list item. Emit it as its own block instead of
+                    // dropping it during serialization.
+                    blocks = blocks.concat(nestedTableBlocks(node));
                     return;
                 }
                 if ('blockquote' === node.type) {
@@ -1318,6 +1393,7 @@
                     if (quote) {
                         blocks.push({ type: 'paragraph', content: quote });
                     }
+                    blocks = blocks.concat(nestedTableBlocks(node));
                     return;
                 }
                 if ('horizontalRule' === node.type) {
