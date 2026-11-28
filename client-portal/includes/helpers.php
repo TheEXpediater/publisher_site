@@ -1210,10 +1210,13 @@ function cp_enqueue_admin_assets()
     }
 
     if ('cp-article-edit' === cp_current_page()) {
+        // Edit Article now renders the same workspace and Tiptap document
+        // editor as Create Article; the legacy block builder is no longer
+        // loaded here.
         wp_enqueue_media();
-        wp_enqueue_editor();
-        wp_enqueue_style('cp-article-builder', cp_url('assets/css/article-builder.css'), ['cp-style'], cp_asset_version('assets/css/article-builder.css'));
-        wp_enqueue_script('cp-article-builder', cp_url('assets/js/article-builder.js'), ['cp-app', 'media-editor', 'wp-editor'], cp_asset_version('assets/js/article-builder.js'), true);
+        wp_enqueue_style('cp-article-create', cp_url('assets/css/article-create.css'), ['cp-style'], cp_asset_version('assets/css/article-create.css'));
+        wp_enqueue_script('cp-create-editor', cp_url('assets/js/vendor/create-editor.js'), [], cp_asset_version('assets/js/vendor/create-editor.js'), true);
+        wp_enqueue_script('cp-article-create', cp_url('assets/js/article-create.js'), ['cp-app', 'media-editor', 'cp-create-editor'], cp_asset_version('assets/js/article-create.js'), true);
     }
 
     if (in_array(cp_current_page(), ['cp-page-create', 'cp-page-edit'], true)) {

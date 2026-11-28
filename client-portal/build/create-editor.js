@@ -1,22 +1,25 @@
 /**
- * Entry point for the Create Article editor bundle.
+ * Entry point for the shared article document editor bundle.
  *
  * Built with esbuild (see build.mjs) into
  * client-portal/assets/js/vendor/create-editor.js, which exposes this module
  * on window.CPCreateEditor. The bundle is committed so production never
  * loads the editor from a CDN or from node_modules.
  *
- * Only the Create Article screen uses the editor; the Edit Article builder
- * keeps its existing block UI.
+ * Both Create Article and Edit Article load this same bundle so authors get
+ * one document editor experience.
  */
 import { Editor } from '@tiptap/core';
 import { Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import { TextStyle, FontFamily, FontSize } from '@tiptap/extension-text-style';
+import TextAlign from '@tiptap/extension-text-align';
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 
-// Custom block nodes used by the Create Article editor. They keep image and
-// video blocks inside the document so the same save/serialization flow can
-// turn them into the existing article block contract.
+// Custom block nodes used by the editor. They keep image and video blocks
+// inside the document so the same save/serialization flow can turn them into
+// the existing article block contract.
 var CpImage = Node.create({
     name: 'cpImage',
     group: 'block',
@@ -93,6 +96,14 @@ export function create(options) {
                     HTMLAttributes: { rel: 'noopener nofollow', target: '_blank' }
                 }
             }),
+            TextStyle,
+            FontFamily,
+            FontSize,
+            TextAlign.configure({ types: ['heading', 'paragraph'] }),
+            Table.configure({ resizable: false, lastColumnResizable: false }),
+            TableRow,
+            TableHeader,
+            TableCell,
             Placeholder.configure({
                 placeholder: placeholder,
                 // "Start writing your story..." should be visible before the

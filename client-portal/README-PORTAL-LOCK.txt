@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.11.0
+Enterprise1979 Publisher Portal 3.12.0
 
 WordPress owner account
 enterpriseenteng@gmail.com
@@ -298,3 +298,13 @@ Version 3.8.5 single-article alignment refinement:
 - Adds a read-only article detail screen (cp-article-view) so any portal role can open a draft or private article from the listing. It shows title, status, author, date, category, hero image, and rendered blocks, with no save/edit actions. Published rows keep their existing public View link; every other row links to this screen.
 - No change to role definitions, capability grants, ownership checks, article save/publish/delete handlers, or direct-request authorisation: Authors still cannot publish, cannot edit published articles, and cannot edit another account's article, and those rules continue to be enforced server-side rather than by hidden controls.
 - No change to Categories, Pages, Page Builder, Staff, navigation, Analytics, Activity Logs, Users, Settings, login limiter, or any public frontend rendering.
+
+3.12.0 Shared Create/Edit article document editor
+- Edit Article now renders the same Details/Write workspace and Tiptap document editor as Create Article; templates/article-edit.php and assets/js/article-builder.js are no longer loaded on that screen. Create and Edit share assets/js/article-create.js, which reads its mode from the page.
+- Edit Article preloads the stored Article blocks as editor HTML through cp_article_blocks_to_editor_html(), so legacy heading, paragraph, image, video and table blocks keep their text, media and structure instead of being dropped. A legacy table caption is kept as an italic paragraph because the editor's table extension has no caption slot.
+- Adds font-family and font-size dropdowns backed by a server-side allowlist (cp_article_editor_font_families()) and a strict inline CSS sanitizer. Unlisted fonts, oversized sizes, and properties such as background/url are stripped on save; stored fonts, sizes and alignment therefore render on the public article and are restored when the article is reopened.
+- Adds visible left/centre/right/justify alignment buttons with active states, and an Insert menu containing a real 3x3 table with a header row plus table row/column/delete commands when the cursor is in a table. Tables serialize into the existing `table` block contract (caption, has_header, rows) and render through the existing frontend table styles.
+- Empty paragraphs are now valid article content: an author can leave blank lines between sections, they survive save/reopen, and they render as a real spacer paragraph instead of collapsing. An article containing only blank paragraphs is still rejected.
+- Toolbar icons are larger with clearer hover/active/disabled states; the toolbar wraps instead of scrolling horizontally on narrow screens.
+- Successful Create and Edit saves still redirect to Article Library with the existing created/updated notice. A failed save keeps the author on the editor page and restores the unsaved document from session storage, keyed to the article and its stored revision so a successful save cannot resurrect a stale copy.
+- No changes to article storage, permissions, nonces, publish/approval workflow, Categories, Pages, Page Builder, Staff, navigation, homepage, login limiter, or the public article layout beyond the added spacing/alignment CSS.

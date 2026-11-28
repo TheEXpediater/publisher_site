@@ -71,10 +71,26 @@ $author_avatar = 'account' === $author_mode && $author_user_id ? get_avatar($aut
 
 $status = cp_sanitize_status($article_data['status']);
 $selected_category = absint($article_data['category']);
+
+/*
+ * Create Article and Edit Article share this workspace. The only differences
+ * are the form target, the labels, and the preloaded document body.
+ */
+$editor_mode = isset($editor_mode) && 'edit' === $editor_mode ? 'edit' : 'create';
+$is_edit_mode = 'edit' === $editor_mode;
+$editor_article_id = isset($editor_article_id) ? absint($editor_article_id) : 0;
+$editor_article_modified = isset($editor_article_modified) ? (string) $editor_article_modified : '';
+$editor_content = isset($editor_content) ? (string) $editor_content : '';
+$form_action = $is_edit_mode
+    ? cp_admin_url('cp-article-edit', ['id' => $editor_article_id])
+    : cp_admin_url('cp-article-create');
+$workspace_title = $is_edit_mode ? __('Edit Article', 'client-portal') : __('Create Article', 'client-portal');
+$initial_save_label = $is_edit_mode ? __('Save Changes', 'client-portal') : (cp_can_publish_directly() ? __('Save Article', 'client-portal') : __('Save Draft', 'client-portal'));
+$font_choices = function_exists('cp_article_editor_font_families') ? cp_article_editor_font_families() : [];
 ?>
 <?php cp_render_admin_notice($notice); ?>
-<div class="cp-create-article" data-cp-create-root>
-    <form class="cp-create-form" id="cp-create-article-form" method="post" action="<?php echo esc_url(cp_admin_url('cp-article-create')); ?>" novalidate>
+<div class="cp-create-article" data-cp-create-root data-cp-mode="<?php echo esc_attr($editor_mode); ?>" data-cp-article-id="<?php echo esc_attr($editor_article_id); ?>" data-cp-article-modified="<?php echo esc_attr($editor_article_modified); ?>">
+    <form class="cp-create-form" id="cp-create-article-form" method="post" action="<?php echo esc_url($form_action); ?>" novalidate>
         <?php wp_nonce_field('cp_save_article_builder', 'cp_article_builder_nonce'); ?>
         <input type="hidden" name="cp_article_builder_action" value="save">
         <input type="hidden" name="cp_article_blocks" id="cp-article-blocks" value="">
@@ -84,10 +100,10 @@ $selected_category = absint($article_data['category']);
                 <nav class="cp-create-breadcrumb" aria-label="<?php esc_attr_e('Breadcrumb', 'client-portal'); ?>">
                     <a href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('Articles', 'client-portal'); ?></a>
                     <span aria-hidden="true">/</span>
-                    <span aria-current="page"><?php esc_html_e('Create Article', 'client-portal'); ?></span>
+                    <span aria-current="page"><?php echo esc_html($workspace_title); ?></span>
                 </nav>
                 <div class="cp-create-title-row">
-                    <h2><?php esc_html_e('Create Article', 'client-portal'); ?></h2>
+                    <h2><?php echo esc_html($workspace_title); ?></h2>
                     <span class="cp-save-state" data-cp-save-state data-state="unsaved"><?php esc_html_e('Unsaved', 'client-portal'); ?></span>
                 </div>
             </div>
@@ -95,7 +111,7 @@ $selected_category = absint($article_data['category']);
                 <a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('Cancel', 'client-portal'); ?></a>
                 <button type="submit" class="btn btn-primary cp-save-button" data-cp-save-button>
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                    <span data-cp-save-label><?php echo esc_html(cp_can_publish_directly() ? __('Save Article', 'client-portal') : __('Save Draft', 'client-portal')); ?></span>
+                    <span data-cp-save-label><?php echo esc_html($initial_save_label); ?></span>
                 </button>
             </div>
         </header>
@@ -257,11 +273,34 @@ $selected_category = absint($article_data['category']);
             <div class="cp-editor-toolbar" data-cp-toolbar role="toolbar" aria-label="<?php esc_attr_e('Article formatting', 'client-portal'); ?>" aria-controls="cp-doc-editor" hidden>
                 <div class="cp-toolbar-group">
                     <label class="cp-toolbar-label" for="cp-toolbar-block"><?php esc_html_e('Text style', 'client-portal'); ?></label>
-                    <select class="cp-toolbar-select" id="cp-toolbar-block" data-cp-cmd="block">
+                    <select class="cp-toolbar-select" id="cp-toolbar-block" data-cp-cmd="block" data-cp-tooltip="<?php esc_attr_e('Text style', 'client-portal'); ?>">
                         <option value="paragraph"><?php esc_html_e('Paragraph', 'client-portal'); ?></option>
-                        <option value="1"><?php esc_html_e('Heading 1', 'client-portal'); ?></option>
-                        <option value="2"><?php esc_html_e('Heading 2', 'client-portal'); ?></option>
-                        <option value="3"><?php esc_html_e('Heading 3', 'client-portal'); ?></option>
+                        <?php for ($heading_level = 1; $heading_level <= 6; $heading_level++) : ?>
+                            <?php /* translators: %d: heading level. */ ?>
+                            <option value="<?php echo esc_attr($heading_level); ?>"><?php printf(esc_html__('Heading %d', 'client-portal'), absint($heading_level)); ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <label class="cp-toolbar-label" for="cp-toolbar-font"><?php esc_html_e('Font family', 'client-portal'); ?></label>
+                    <select class="cp-toolbar-select cp-toolbar-select-font" id="cp-toolbar-font" data-cp-font-select data-cp-tooltip="<?php esc_attr_e('Font family', 'client-portal'); ?>">
+                        <option value=""><?php esc_html_e('Default font', 'client-portal'); ?></option>
+                        <?php foreach ($font_choices as $font_choice) : ?>
+                            <option value="<?php echo esc_attr($font_choice); ?>" style="font-family: <?php echo esc_attr($font_choice); ?>;"><?php echo esc_html(strtok($font_choice, ',')); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="cp-toolbar-group">
+                    <label class="cp-toolbar-label" for="cp-toolbar-size"><?php esc_html_e('Font size', 'client-portal'); ?></label>
+                    <select class="cp-toolbar-select" id="cp-toolbar-size" data-cp-size-select data-cp-tooltip="<?php esc_attr_e('Font size', 'client-portal'); ?>">
+                        <option value=""><?php esc_html_e('Default', 'client-portal'); ?></option>
+                        <option value="13px"><?php esc_html_e('Small', 'client-portal'); ?></option>
+                        <option value="15px"><?php esc_html_e('Compact', 'client-portal'); ?></option>
+                        <option value="17px"><?php esc_html_e('Normal', 'client-portal'); ?></option>
+                        <option value="20px"><?php esc_html_e('Large', 'client-portal'); ?></option>
+                        <option value="24px"><?php esc_html_e('Extra large', 'client-portal'); ?></option>
+                        <option value="28px"><?php esc_html_e('Display', 'client-portal'); ?></option>
                     </select>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
@@ -269,6 +308,19 @@ $selected_category = absint($article_data['category']);
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="bold" aria-label="<?php esc_attr_e('Bold', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bold', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="italic" aria-label="<?php esc_attr_e('Italic', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Italic', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="underline" aria-label="<?php esc_attr_e('Underline', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Underline', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-underline" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group" role="group" aria-label="<?php esc_attr_e('Text alignment', 'client-portal'); ?>">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="alignLeft" aria-label="<?php esc_attr_e('Align left', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align left', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-left" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="alignCenter" aria-label="<?php esc_attr_e('Align centre', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align centre', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-center" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="alignRight" aria-label="<?php esc_attr_e('Align right', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align right', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-right" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="alignJustify" aria-label="<?php esc_attr_e('Justify', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Justify', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-justify" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button cp-toolbar-list" data-cp-cmd="bulletList" aria-label="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button cp-toolbar-list" data-cp-cmd="orderedList" aria-label="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="blockquote" aria-label="<?php esc_attr_e('Quote', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Quote', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-quote" aria-hidden="true"></i></button>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
                 <div class="cp-toolbar-group">
@@ -281,11 +333,32 @@ $selected_category = absint($article_data['category']);
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="video" aria-label="<?php esc_attr_e('Insert video', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Insert video', 'client-portal'); ?>"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
-                <div class="cp-toolbar-group">
-                    <button type="button" class="cp-toolbar-button" data-cp-cmd="bulletList" aria-label="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-                    <button type="button" class="cp-toolbar-button" data-cp-cmd="orderedList" aria-label="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
-                    <button type="button" class="cp-toolbar-button" data-cp-cmd="blockquote" aria-label="<?php esc_attr_e('Quote', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Quote', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-quote" aria-hidden="true"></i></button>
-                    <button type="button" class="cp-toolbar-button" data-cp-cmd="horizontalRule" aria-label="<?php esc_attr_e('Divider', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Divider', 'client-portal'); ?>"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                <div class="cp-toolbar-group cp-insert-group">
+                    <button type="button" class="cp-toolbar-button cp-toolbar-button-wide" data-cp-insert-toggle aria-expanded="false" aria-haspopup="true" aria-controls="cp-insert-menu" data-cp-tooltip="<?php esc_attr_e('Insert elements', 'client-portal'); ?>">
+                        <i class="bi bi-plus-square" aria-hidden="true"></i>
+                        <span><?php esc_html_e('Insert', 'client-portal'); ?></span>
+                        <i class="bi bi-chevron-down cp-toolbar-chevron" aria-hidden="true"></i>
+                    </button>
+                    <div class="cp-insert-menu" id="cp-insert-menu" data-cp-insert-menu hidden>
+                        <button type="button" class="cp-insert-menu-item" data-cp-insert-command="table">
+                            <i class="bi bi-table" aria-hidden="true"></i>
+                            <span><strong><?php esc_html_e('Table', 'client-portal'); ?></strong><small><?php esc_html_e('Insert a 3 × 3 table with a header row.', 'client-portal'); ?></small></span>
+                        </button>
+                        <button type="button" class="cp-insert-menu-item" data-cp-insert-command="horizontalRule">
+                            <i class="bi bi-dash-lg" aria-hidden="true"></i>
+                            <span><strong><?php esc_html_e('Divider', 'client-portal'); ?></strong><small><?php esc_html_e('Separate two sections with a horizontal rule.', 'client-portal'); ?></small></span>
+                        </button>
+                        <div class="cp-insert-menu-section" data-cp-table-tools hidden>
+                            <p class="cp-insert-menu-label"><?php esc_html_e('Current table', 'client-portal'); ?></p>
+                            <div class="cp-insert-menu-grid">
+                                <button type="button" class="cp-insert-menu-small" data-cp-table-command="addRowAfter"><?php esc_html_e('Add row', 'client-portal'); ?></button>
+                                <button type="button" class="cp-insert-menu-small" data-cp-table-command="addColumnAfter"><?php esc_html_e('Add column', 'client-portal'); ?></button>
+                                <button type="button" class="cp-insert-menu-small" data-cp-table-command="deleteRow"><?php esc_html_e('Delete row', 'client-portal'); ?></button>
+                                <button type="button" class="cp-insert-menu-small" data-cp-table-command="deleteColumn"><?php esc_html_e('Delete column', 'client-portal'); ?></button>
+                                <button type="button" class="cp-insert-menu-small cp-insert-menu-danger" data-cp-table-command="deleteTable"><?php esc_html_e('Delete table', 'client-portal'); ?></button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
                 <div class="cp-toolbar-group">
@@ -321,6 +394,9 @@ $selected_category = absint($article_data['category']);
                     <button type="button" class="btn btn-primary btn-sm" data-cp-video-apply><?php esc_html_e('Insert video', 'client-portal'); ?></button>
                 </div>
             </div>
+
+            <?php /* Preloaded document body, escaped through wp_json_encode(). */ ?>
+            <script type="application/json" data-cp-editor-content><?php echo wp_json_encode($editor_content, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
 
             <div class="cp-doc-workspace">
                 <div class="cp-doc-sheet">
@@ -386,7 +462,7 @@ $selected_category = absint($article_data['category']);
 
     <div class="modal fade cp-modal" id="cp-confirm-article-modal" tabindex="-1" aria-labelledby="cp-confirm-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-            <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Final Review', 'client-portal'); ?></p><h2 class="modal-title" id="cp-confirm-title"><?php esc_html_e('Confirm Article Creation', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+            <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Final Review', 'client-portal'); ?></p><h2 class="modal-title" id="cp-confirm-title"><?php echo esc_html($is_edit_mode ? __('Confirm Article Update', 'client-portal') : __('Confirm Article Creation', 'client-portal')); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
             <div class="modal-body">
                 <div class="cp-author-warning" data-cp-hero-warning hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('This article does not have a hero image. It can still be saved, but article cards will use a placeholder image.', 'client-portal'); ?></span></div>
                 <dl class="cp-confirm-summary">
@@ -400,7 +476,7 @@ $selected_category = absint($article_data['category']);
                     <div><dt><?php esc_html_e('Article body', 'client-portal'); ?></dt><dd data-cp-summary-body></dd></div>
                 </dl>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-confirm-save><i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Confirm and Create', 'client-portal'); ?></button></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-confirm-save><i class="bi bi-check2" aria-hidden="true"></i> <?php echo esc_html($is_edit_mode ? __('Confirm and Save', 'client-portal') : __('Confirm and Create', 'client-portal')); ?></button></div>
         </div></div>
     </div>
 </div>

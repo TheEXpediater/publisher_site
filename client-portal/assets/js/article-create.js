@@ -1,8 +1,9 @@
 /**
- * Create Article workspace.
+ * Shared Create/Edit Article workspace.
  *
- * Loaded only on the Create Article screen (cp-article-create). The Edit
- * Article builder keeps using assets/js/article-builder.js unchanged.
+ * Loaded on both cp-article-create and cp-article-edit, so authors get the
+ * same document editor in either mode. The Edit mode preloads the stored
+ * Article blocks as editor HTML (see cp_article_blocks_to_editor_html()).
  *
  * The server-side contract is untouched: this script fills the existing
  * #cp-article-blocks hidden input with the same block JSON the article
@@ -51,6 +52,10 @@
         var editor = null;
         var confirmed = false;
         var saving = false;
+        var editorMode = 'edit' === root.getAttribute('data-cp-mode') ? 'edit' : 'create';
+        var editorArticleId = Number(root.getAttribute('data-cp-article-id') || 0);
+        var editorArticleModified = root.getAttribute('data-cp-article-modified') || '';
+        var draftStorageKey = 'cp-article-draft';
 
         function element(tag, className, text) {
             var node = document.createElement(tag);
@@ -137,11 +142,11 @@
             }
             var status = statusSelect.value;
             if ('publish' === status) {
-                saveLabel.textContent = 'Publish Article';
+                saveLabel.textContent = 'edit' === editorMode ? 'Update Article' : 'Publish Article';
             } else if ('private' === status) {
                 saveLabel.textContent = 'Save Private Article';
             } else {
-                saveLabel.textContent = 'Save Draft';
+                saveLabel.textContent = 'edit' === editorMode ? 'Save Changes' : 'Save Draft';
             }
         }
 
@@ -555,12 +560,44 @@
          * ---------------------------------------------------------------- */
         var toolbarButtons = Array.prototype.slice.call(root.querySelectorAll('[data-cp-toolbar] button[data-cp-cmd]'));
         var blockSelect = root.querySelector('#cp-toolbar-block');
+        var fontSelect = root.querySelector('[data-cp-font-select]');
+        var sizeSelect = root.querySelector('[data-cp-size-select]');
+        var insertToggle = root.querySelector('[data-cp-insert-toggle]');
+        var insertMenu = root.querySelector('[data-cp-insert-menu]');
+        var tableTools = root.querySelector('[data-cp-table-tools]');
         var linkDialog = root.querySelector('[data-cp-link-dialog]');
         var linkInput = root.querySelector('[data-cp-link-url]');
         var linkError = root.querySelector('[data-cp-link-error]');
         var videoDialog = root.querySelector('[data-cp-video-dialog]');
         var videoInput = root.querySelector('[data-cp-video-url]');
         var videoError = root.querySelector('[data-cp-video-error]');
+
+        function seedFallbackFromInitialContent() {
+            if (!draftInput || '' !== draftInput.value.trim()) {
+                return;
+            }
+            var source = root.querySelector('[data-cp-editor-content]');
+            if (!source) {
+                return;
+            }
+            var html = '';
+            try {
+                html = JSON.parse(source.textContent || '""') || '';
+            } catch (error) {
+                html = '';
+            }
+            if (!html) {
+                return;
+            }
+            // Show existing article text instead of an empty plain-text box
+            // when the visual editor cannot start.
+            var wrapper = document.createElement('div');
+            wrapper.innerHTML = html;
+            Array.prototype.forEach.call(wrapper.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, blockquote'), function (node) {
+                node.appendChild(document.createTextNode('\n\n'));
+            });
+            draftInput.value = String(wrapper.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+        }
 
         function enableEditorFallback(message) {
             if (fallbackAlert) {
@@ -576,6 +613,7 @@
                 editorMount.hidden = true;
             }
             if (draftInput) {
+                seedFallbackFromInitialContent();
                 draftInput.hidden = false;
             }
         }
@@ -584,12 +622,23 @@
             if (!editor) {
                 return;
             }
+            var alignmentCommands = {
+                alignLeft: 'left',
+                alignCenter: 'center',
+                alignRight: 'right',
+                alignJustify: 'justify'
+            };
+
             toolbarButtons.forEach(function (button) {
                 var command = button.getAttribute('data-cp-cmd');
                 if ('bold' === command || 'italic' === command || 'underline' === command || 'bulletList' === command || 'orderedList' === command || 'blockquote' === command) {
                     var active = editor.isActive(command);
                     button.classList.toggle('is-active', active);
                     button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                } else if (alignmentCommands[command]) {
+                    var aligned = editor.isActive({ textAlign: alignmentCommands[command] });
+                    button.classList.toggle('is-active', aligned);
+                    button.setAttribute('aria-pressed', aligned ? 'true' : 'false');
                 } else if ('undo' === command) {
                     button.disabled = !editor.can().undo();
                 } else if ('redo' === command) {
@@ -601,12 +650,40 @@
 
             if (blockSelect) {
                 var value = 'paragraph';
-                [1, 2, 3].forEach(function (level) {
+                [1, 2, 3, 4, 5, 6].forEach(function (level) {
                     if (editor.isActive('heading', { level: level })) {
                         value = String(level);
                     }
                 });
                 blockSelect.value = value;
+            }
+
+            if (fontSelect) {
+                var fontValue = '';
+                var fontAttributes = editor.getAttributes('textStyle');
+                if (fontAttributes.fontFamily) {
+                    fontValue = String(fontAttributes.fontFamily).replace(/["']/g, '').replace(/\s*,\s*/g, ', ');
+                }
+                var fontMatches = Array.prototype.some.call(fontSelect.options, function (option) {
+                    return option.value === fontValue;
+                });
+                fontSelect.value = fontMatches ? fontValue : '';
+            }
+
+            if (sizeSelect) {
+                var sizeValue = '';
+                var sizeAttributes = editor.getAttributes('textStyle');
+                if (sizeAttributes.fontSize) {
+                    sizeValue = String(sizeAttributes.fontSize);
+                }
+                var sizeMatches = Array.prototype.some.call(sizeSelect.options, function (option) {
+                    return option.value === sizeValue;
+                });
+                sizeSelect.value = sizeMatches ? sizeValue : '';
+            }
+
+            if (tableTools) {
+                tableTools.hidden = !editor.isActive('table');
             }
         }
 
@@ -756,6 +833,16 @@
                 chain.toggleBlockquote();
             } else if ('horizontalRule' === command) {
                 chain.setHorizontalRule();
+            } else if ('alignLeft' === command) {
+                chain.setTextAlign('left');
+            } else if ('alignCenter' === command) {
+                chain.setTextAlign('center');
+            } else if ('alignRight' === command) {
+                chain.setTextAlign('right');
+            } else if ('alignJustify' === command) {
+                chain.setTextAlign('justify');
+            } else if ('table' === command) {
+                chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true });
             } else if ('undo' === command) {
                 chain.undo();
             } else if ('redo' === command) {
@@ -774,6 +861,52 @@
             }
             chain.run();
             refreshToolbar();
+        }
+
+        function closeInsertMenu(returnFocus) {
+            if (!insertMenu || !insertToggle) {
+                return;
+            }
+            insertMenu.hidden = true;
+            insertToggle.setAttribute('aria-expanded', 'false');
+            if (returnFocus) {
+                insertToggle.focus();
+            }
+        }
+
+        function toggleInsertMenu() {
+            if (!insertMenu || !insertToggle) {
+                return;
+            }
+            var willOpen = insertMenu.hidden;
+            insertMenu.hidden = !willOpen;
+            insertToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        }
+
+        function applyFontFamily(value) {
+            if (!editor) {
+                return;
+            }
+            if (!value) {
+                editor.chain().focus().unsetFontFamily().run();
+            } else {
+                editor.chain().focus().setFontFamily(value).run();
+            }
+            refreshToolbar();
+            markDirty();
+        }
+
+        function applyFontSize(value) {
+            if (!editor) {
+                return;
+            }
+            if (!value) {
+                editor.chain().focus().unsetFontSize().run();
+            } else {
+                editor.chain().focus().setFontSize(value).run();
+            }
+            refreshToolbar();
+            markDirty();
         }
 
         function bindToolbar() {
@@ -851,6 +984,74 @@
                     });
                 }
             }
+
+            if (fontSelect) {
+                fontSelect.addEventListener('change', function () {
+                    applyFontFamily(fontSelect.value);
+                });
+            }
+
+            if (sizeSelect) {
+                sizeSelect.addEventListener('change', function () {
+                    applyFontSize(sizeSelect.value);
+                });
+            }
+
+            if (insertToggle) {
+                insertToggle.addEventListener('click', function () {
+                    toggleInsertMenu();
+                });
+            }
+
+            if (insertMenu) {
+                Array.prototype.forEach.call(insertMenu.querySelectorAll('[data-cp-insert-command]'), function (button) {
+                    button.addEventListener('click', function () {
+                        var command = button.getAttribute('data-cp-insert-command');
+                        if ('table' === command) {
+                            if (!editor.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true })) {
+                                return;
+                            }
+                        }
+                        closeInsertMenu(false);
+                        runCommand(command);
+                    });
+                });
+
+                Array.prototype.forEach.call(insertMenu.querySelectorAll('[data-cp-table-command]'), function (button) {
+                    button.addEventListener('click', function () {
+                        if (!editor) {
+                            return;
+                        }
+                        var command = button.getAttribute('data-cp-table-command');
+                        var chain = editor.chain().focus();
+                        if ('addRowAfter' === command) {
+                            chain.addRowAfter();
+                        } else if ('addColumnAfter' === command) {
+                            chain.addColumnAfter();
+                        } else if ('deleteRow' === command) {
+                            chain.deleteRow();
+                        } else if ('deleteColumn' === command) {
+                            chain.deleteColumn();
+                        } else if ('deleteTable' === command) {
+                            chain.deleteTable();
+                        }
+                        chain.run();
+                        closeInsertMenu(false);
+                        refreshToolbar();
+                        markDirty();
+                    });
+                });
+            }
+
+            document.addEventListener('click', function (event) {
+                if (!insertMenu || insertMenu.hidden) {
+                    return;
+                }
+                if (insertMenu.contains(event.target) || (insertToggle && insertToggle.contains(event.target))) {
+                    return;
+                }
+                closeInsertMenu(false);
+            });
         }
 
         function initEditor() {
@@ -861,10 +1062,19 @@
                 enableEditorFallback();
                 return;
             }
+            var initialContent = '';
+            var contentSource = root.querySelector('[data-cp-editor-content]');
+            if (contentSource) {
+                try {
+                    initialContent = JSON.parse(contentSource.textContent || '""');
+                } catch (error) {
+                    initialContent = '';
+                }
+            }
             try {
                 editor = window.CPCreateEditor.create({
                     element: editorMount,
-                    content: '',
+                    content: initialContent || '',
                     placeholder: 'Start writing your story...',
                     label: 'Article body',
                     onUpdate: function () {
@@ -918,6 +1128,18 @@
             return /^(https?:\/\/|mailto:|\/)/i.test(href) ? href : '';
         }
 
+        function textStyleCss(mark) {
+            var attrs = (mark && mark.attrs) || {};
+            var declarations = [];
+            if (attrs.fontFamily) {
+                declarations.push('font-family: ' + String(attrs.fontFamily).replace(/["']/g, '').replace(/\s*,\s*/g, ', '));
+            }
+            if (attrs.fontSize) {
+                declarations.push('font-size: ' + String(attrs.fontSize));
+            }
+            return declarations.join('; ');
+        }
+
         function inlineHtml(nodes) {
             var html = '';
             (nodes || []).forEach(function (node) {
@@ -930,6 +1152,7 @@
                 }
                 var text = escapeHtml(node.text || '');
                 var link = null;
+                var textStyle = '';
                 (node.marks || []).forEach(function (mark) {
                     if ('bold' === mark.type) {
                         text = '<strong>' + text + '</strong>';
@@ -939,8 +1162,13 @@
                         text = '<u>' + text + '</u>';
                     } else if ('link' === mark.type) {
                         link = mark.attrs || {};
+                    } else if ('textStyle' === mark.type) {
+                        textStyle = textStyleCss(mark);
                     }
                 });
+                if (textStyle) {
+                    text = '<span style="' + escapeAttr(textStyle) + '">' + text + '</span>';
+                }
                 if (link) {
                     var href = safeHref(link.href);
                     if (href) {
@@ -985,28 +1213,100 @@
             return inner ? '<blockquote>' + inner + '</blockquote>' : '';
         }
 
+        function nodePlainText(node) {
+            if (!node) {
+                return '';
+            }
+            if ('text' === node.type) {
+                return node.text || '';
+            }
+            if ('hardBreak' === node.type) {
+                return ' ';
+            }
+            return (node.content || []).map(nodePlainText).join('');
+        }
+
+        function tableBlock(node) {
+            var rows = [];
+            var hasHeader = false;
+            (node.content || []).forEach(function (rowNode, rowIndex) {
+                var cells = [];
+                (rowNode.content || []).forEach(function (cellNode) {
+                    var text = nodePlainText(cellNode).replace(/\s+/g, ' ').trim();
+                    if (0 === rowIndex && 'tableHeader' === cellNode.type) {
+                        hasHeader = true;
+                    }
+                    cells.push(text);
+                });
+                if (cells.length) {
+                    rows.push(cells);
+                }
+            });
+
+            if (!rows.length) {
+                return null;
+            }
+
+            var columnCount = rows.reduce(function (max, row) {
+                return Math.max(max, row.length);
+            }, 0);
+
+            rows = rows.map(function (row) {
+                while (row.length < columnCount) {
+                    row.push('');
+                }
+                return row;
+            });
+
+            return {
+                type: 'table',
+                caption: '',
+                has_header: hasHeader,
+                rows: rows
+            };
+        }
+
         function editorBlocks(json) {
             var blocks = [];
-            ((json && json.content) || []).forEach(function (node) {
+            var nodes = (json && json.content) || [];
+            nodes.forEach(function (node, nodeIndex) {
                 if ('heading' === node.type) {
                     var headingContent = inlineHtml(node.content);
                     var level = Number(node.attrs && node.attrs.level) || 2;
                     if (!stripHtml(headingContent)) {
                         return;
                     }
+                    var headingAlign = node.attrs && node.attrs.textAlign;
                     blocks.push({
                         type: 'heading',
                         level: Math.min(6, Math.max(1, level)),
+                        align: ['left', 'center', 'right', 'justify'].indexOf(headingAlign) !== -1 ? headingAlign : '',
                         content: headingContent
                     });
                     return;
                 }
                 if ('paragraph' === node.type) {
                     var content = inlineHtml(node.content);
+                    var paragraphAlign = node.attrs && node.attrs.textAlign;
+                    var alignStyle = ['left', 'center', 'right', 'justify'].indexOf(paragraphAlign) !== -1 ? ' style="text-align: ' + paragraphAlign + '"' : '';
                     if (!stripHtml(content)) {
+                        // Blank paragraphs are deliberate spacing. Keep them,
+                        // except for the empty trailing paragraph every
+                        // document ends with.
+                        var isTrailing = nodeIndex === nodes.length - 1 && blocks.length > 0;
+                        if (!isTrailing) {
+                            blocks.push({ type: 'paragraph', content: '<p></p>' });
+                        }
                         return;
                     }
-                    blocks.push({ type: 'paragraph', content: '<p>' + content + '</p>' });
+                    blocks.push({ type: 'paragraph', content: '<p' + alignStyle + '>' + content + '</p>' });
+                    return;
+                }
+                if ('table' === node.type) {
+                    var table = tableBlock(node);
+                    if (table) {
+                        blocks.push(table);
+                    }
                     return;
                 }
                 if ('bulletList' === node.type || 'orderedList' === node.type) {
@@ -1111,6 +1411,42 @@
                 showFieldError('blocks', 'An article cannot contain more than 100 blocks.');
                 return false;
             }
+            // Intentional blank paragraphs are allowed, but the article still
+            // needs real body content somewhere.
+            var hasBodyContent = blocks.some(function (block) {
+                if ('heading' === block.type) {
+                    return !!stripHtml(block.content);
+                }
+                if ('paragraph' === block.type) {
+                    if (/<(?:hr|table|ul|ol|blockquote)\b/i.test(block.content)) {
+                        return true;
+                    }
+                    return !!stripHtml(block.content);
+                }
+                return true;
+            });
+            if (!hasBodyContent) {
+                showTab('write', false);
+                showFieldError('blocks', 'Add real article content before saving. Blank paragraphs alone are not enough.');
+                return false;
+            }
+            for (var index = 0; index < blocks.length; index += 1) {
+                if ('table' !== blocks[index].type) {
+                    continue;
+                }
+                var rows = blocks[index].rows || [];
+                var columns = rows.length ? rows[0].length : 0;
+                var hasCellText = rows.some(function (row) {
+                    return row.some(function (cell) {
+                        return '' !== String(cell).trim();
+                    });
+                });
+                if (!rows.length || columns < 1 || columns > 10 || rows.length > 20 || !hasCellText) {
+                    showTab('write', false);
+                    showFieldError('blocks', 'The table needs text in at least one cell and cannot exceed 20 rows or 10 columns.');
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -1158,6 +1494,9 @@
             try {
                 var backup = {
                     savedAt: Date.now(),
+                    mode: editorMode,
+                    articleId: editorArticleId,
+                    articleModified: editorArticleModified,
                     title: titleInput ? titleInput.value : '',
                     excerpt: excerptInput ? excerptInput.value : '',
                     status: statusSelect ? statusSelect.value : 'draft',
@@ -1172,7 +1511,7 @@
                     authorDisplay: authorDisplayInput ? authorDisplayInput.value : '',
                     body: editor ? editor.getJSON() : (draftInput ? draftInput.value : '')
                 };
-                window.sessionStorage.setItem('cp-create-article-draft', JSON.stringify(backup));
+                window.sessionStorage.setItem(draftStorageKey, JSON.stringify(backup));
             } catch (error) {
                 // Storage is a convenience; never block saving if it fails.
             }
@@ -1180,7 +1519,7 @@
 
         function clearDraftBackup() {
             try {
-                window.sessionStorage.removeItem('cp-create-article-draft');
+                window.sessionStorage.removeItem(draftStorageKey);
             } catch (error) {
                 // Ignore storage errors.
             }
@@ -1189,7 +1528,7 @@
         function restoreDraftBackup() {
             var raw = null;
             try {
-                raw = window.sessionStorage.getItem('cp-create-article-draft');
+                raw = window.sessionStorage.getItem(draftStorageKey);
             } catch (error) {
                 return;
             }
@@ -1207,12 +1546,30 @@
                 clearDraftBackup();
                 return;
             }
-            // Only restore when the form is effectively empty, so a normal
-            // visit to Create Article is not overwritten.
-            var titleEmpty = !titleInput || '' === titleInput.value.trim();
-            var bodyEmpty = editor ? !editor.getText().trim() : (!draftInput || '' === draftInput.value.trim());
-            if (!titleEmpty || !bodyEmpty) {
-                return;
+            if ('edit' === editorMode) {
+                /*
+                 * An unsaved Edit Article copy is only valid for the exact
+                 * stored revision it was taken from. Once the save succeeds
+                 * post_modified changes and the stale copy is discarded.
+                 */
+                if ('edit' !== backup.mode || Number(backup.articleId) !== editorArticleId) {
+                    return;
+                }
+                if ((backup.articleModified || '') !== editorArticleModified) {
+                    clearDraftBackup();
+                    return;
+                }
+            } else {
+                if (backup.mode && 'create' !== backup.mode) {
+                    return;
+                }
+                // Only restore when the form is effectively empty, so a normal
+                // visit to Create Article is not overwritten.
+                var titleEmpty = !titleInput || '' === titleInput.value.trim();
+                var bodyEmpty = editor ? !editor.getText().trim() : (!draftInput || '' === draftInput.value.trim());
+                if (!titleEmpty || !bodyEmpty) {
+                    return;
+                }
             }
 
             if (titleInput && backup.title) {
@@ -1348,6 +1705,9 @@
                 }
                 if (videoDialog && !videoDialog.hidden) {
                     closeVideoDialog(true);
+                }
+                if (insertMenu && !insertMenu.hidden) {
+                    closeInsertMenu(true);
                 }
             }
         });
