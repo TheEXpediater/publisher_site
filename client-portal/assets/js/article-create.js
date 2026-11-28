@@ -43,6 +43,12 @@
         var authorAvatar = root.querySelector('.cp-author-avatar');
         var authorAvatarOriginal = authorAvatar ? authorAvatar.innerHTML : '';
         var homepageFeatureInput = root.querySelector('[data-cp-homepage-feature]');
+        var editorMount = root.querySelector('[data-cp-editor]');
+        var toolbar = root.querySelector('[data-cp-toolbar]');
+        var fallbackAlert = root.querySelector('[data-cp-editor-fallback]');
+        var restoreBanner = root.querySelector('[data-cp-restore-banner]');
+        var discardRestore = root.querySelector('[data-cp-discard-restore]');
+        var editor = null;
         var confirmed = false;
         var saving = false;
 
@@ -545,8 +551,504 @@
         }
 
         /* ------------------------------------------------------------------
-         * Content serialization (Phase 1 temporary document textarea)
+         * Editor + formatting toolbar
          * ---------------------------------------------------------------- */
+        var toolbarButtons = Array.prototype.slice.call(root.querySelectorAll('[data-cp-toolbar] button[data-cp-cmd]'));
+        var blockSelect = root.querySelector('#cp-toolbar-block');
+        var linkDialog = root.querySelector('[data-cp-link-dialog]');
+        var linkInput = root.querySelector('[data-cp-link-url]');
+        var linkError = root.querySelector('[data-cp-link-error]');
+        var videoDialog = root.querySelector('[data-cp-video-dialog]');
+        var videoInput = root.querySelector('[data-cp-video-url]');
+        var videoError = root.querySelector('[data-cp-video-error]');
+
+        function enableEditorFallback(message) {
+            if (fallbackAlert) {
+                fallbackAlert.hidden = false;
+                if (message) {
+                    fallbackAlert.textContent = message;
+                }
+            }
+            if (toolbar) {
+                toolbar.hidden = true;
+            }
+            if (editorMount) {
+                editorMount.hidden = true;
+            }
+            if (draftInput) {
+                draftInput.hidden = false;
+            }
+        }
+
+        function refreshToolbar() {
+            if (!editor) {
+                return;
+            }
+            toolbarButtons.forEach(function (button) {
+                var command = button.getAttribute('data-cp-cmd');
+                if ('bold' === command || 'italic' === command || 'underline' === command || 'bulletList' === command || 'orderedList' === command || 'blockquote' === command) {
+                    var active = editor.isActive(command);
+                    button.classList.toggle('is-active', active);
+                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                } else if ('undo' === command) {
+                    button.disabled = !editor.can().undo();
+                } else if ('redo' === command) {
+                    button.disabled = !editor.can().redo();
+                } else if ('unlink' === command) {
+                    button.disabled = !editor.isActive('link');
+                }
+            });
+
+            if (blockSelect) {
+                var value = 'paragraph';
+                [1, 2, 3].forEach(function (level) {
+                    if (editor.isActive('heading', { level: level })) {
+                        value = String(level);
+                    }
+                });
+                blockSelect.value = value;
+            }
+        }
+
+        function closeLinkDialog(returnFocus) {
+            if (!linkDialog) {
+                return;
+            }
+            linkDialog.hidden = true;
+            if (returnFocus && editor) {
+                editor.commands.focus();
+            }
+        }
+
+        function openImagePicker() {
+            if (!editor) {
+                return;
+            }
+            if (!window.wp || !window.wp.media) {
+                showFieldError('blocks', 'The Media Library is unavailable. Reload the page and try again.');
+                return;
+            }
+            var frame = window.wp.media({
+                title: 'Select Image',
+                button: { text: 'Insert image' },
+                library: { type: 'image' },
+                multiple: false
+            });
+            frame.on('select', function () {
+                var attachment = frame.state().get('selection').first().toJSON();
+                var url = attachment.sizes && attachment.sizes.large ? attachment.sizes.large.url : attachment.url;
+                editor.chain().focus().insertContent({
+                    type: 'cpImage',
+                    attrs: {
+                        source: 'media',
+                        attachmentId: attachment.id,
+                        url: url,
+                        alt: attachment.alt || attachment.title || '',
+                        caption: ''
+                    }
+                }).run();
+                markDirty();
+            });
+            frame.open();
+        }
+
+        function closeVideoDialog(returnFocus) {
+            if (!videoDialog) {
+                return;
+            }
+            videoDialog.hidden = true;
+            if (returnFocus && editor) {
+                editor.commands.focus();
+            }
+        }
+
+        function openVideoDialog() {
+            if (!editor || !videoDialog) {
+                return;
+            }
+            videoDialog.hidden = false;
+            if (videoError) {
+                videoError.hidden = true;
+            }
+            if (videoInput) {
+                videoInput.value = '';
+                videoInput.classList.remove('is-invalid');
+                videoInput.focus();
+            }
+        }
+
+        function applyVideo() {
+            if (!editor || !videoInput) {
+                return;
+            }
+            var url = safeHref(videoInput.value);
+            if (!url) {
+                videoInput.classList.add('is-invalid');
+                if (videoError) {
+                    videoError.hidden = false;
+                }
+                videoInput.focus();
+                return;
+            }
+            editor.chain().focus().insertContent({
+                type: 'cpVideo',
+                attrs: { url: url, caption: '' }
+            }).run();
+            closeVideoDialog(true);
+            markDirty();
+        }
+
+        function openLinkDialog() {
+            if (!editor || !linkDialog) {
+                return;
+            }
+            linkDialog.hidden = false;
+            if (linkError) {
+                linkError.hidden = true;
+            }
+            if (linkInput) {
+                linkInput.value = (editor.getAttributes('link').href || '');
+                linkInput.classList.remove('is-invalid');
+                linkInput.focus();
+                linkInput.select();
+            }
+        }
+
+        function applyLink() {
+            if (!editor || !linkInput) {
+                return;
+            }
+            var href = safeHref(linkInput.value);
+            if (!href) {
+                linkInput.classList.add('is-invalid');
+                if (linkError) {
+                    linkError.hidden = false;
+                }
+                linkInput.focus();
+                return;
+            }
+            var isMail = 0 === href.indexOf('mailto:');
+            editor.chain().focus().extendMarkRange('link').setLink({
+                href: href,
+                target: isMail ? null : '_blank'
+            }).run();
+            closeLinkDialog(true);
+            refreshToolbar();
+            markDirty();
+        }
+
+        function runCommand(command) {
+            if (!editor) {
+                return;
+            }
+            var chain = editor.chain().focus();
+            if ('bold' === command) {
+                chain.toggleBold();
+            } else if ('italic' === command) {
+                chain.toggleItalic();
+            } else if ('underline' === command) {
+                chain.toggleUnderline();
+            } else if ('bulletList' === command) {
+                chain.toggleBulletList();
+            } else if ('orderedList' === command) {
+                chain.toggleOrderedList();
+            } else if ('blockquote' === command) {
+                chain.toggleBlockquote();
+            } else if ('horizontalRule' === command) {
+                chain.setHorizontalRule();
+            } else if ('undo' === command) {
+                chain.undo();
+            } else if ('redo' === command) {
+                chain.redo();
+            } else if ('unlink' === command) {
+                chain.extendMarkRange('link').unsetLink();
+            } else if ('image' === command) {
+                openImagePicker();
+                return;
+            } else if ('video' === command) {
+                openVideoDialog();
+                return;
+            } else if ('link' === command) {
+                openLinkDialog();
+                return;
+            }
+            chain.run();
+            refreshToolbar();
+        }
+
+        function bindToolbar() {
+            toolbarButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    runCommand(button.getAttribute('data-cp-cmd'));
+                });
+            });
+
+            if (blockSelect) {
+                blockSelect.addEventListener('change', function () {
+                    if (!editor) {
+                        return;
+                    }
+                    if ('paragraph' === blockSelect.value) {
+                        editor.chain().focus().setParagraph().run();
+                    } else {
+                        editor.chain().focus().setHeading({ level: Number(blockSelect.value) }).run();
+                    }
+                    refreshToolbar();
+                    markDirty();
+                });
+            }
+
+            if (linkDialog) {
+                var applyButton = linkDialog.querySelector('[data-cp-link-apply]');
+                var cancelButton = linkDialog.querySelector('[data-cp-link-cancel]');
+                if (applyButton) {
+                    applyButton.addEventListener('click', applyLink);
+                }
+                if (cancelButton) {
+                    cancelButton.addEventListener('click', function () {
+                        closeLinkDialog(true);
+                    });
+                }
+                if (linkInput) {
+                    linkInput.addEventListener('keydown', function (event) {
+                        if ('Enter' === event.key) {
+                            event.preventDefault();
+                            applyLink();
+                        }
+                    });
+                    linkInput.addEventListener('input', function () {
+                        linkInput.classList.remove('is-invalid');
+                        if (linkError) {
+                            linkError.hidden = true;
+                        }
+                    });
+                }
+            }
+
+            if (videoDialog) {
+                var videoApply = videoDialog.querySelector('[data-cp-video-apply]');
+                var videoCancel = videoDialog.querySelector('[data-cp-video-cancel]');
+                if (videoApply) {
+                    videoApply.addEventListener('click', applyVideo);
+                }
+                if (videoCancel) {
+                    videoCancel.addEventListener('click', function () {
+                        closeVideoDialog(true);
+                    });
+                }
+                if (videoInput) {
+                    videoInput.addEventListener('keydown', function (event) {
+                        if ('Enter' === event.key) {
+                            event.preventDefault();
+                            applyVideo();
+                        }
+                    });
+                    videoInput.addEventListener('input', function () {
+                        videoInput.classList.remove('is-invalid');
+                        if (videoError) {
+                            videoError.hidden = true;
+                        }
+                    });
+                }
+            }
+        }
+
+        function initEditor() {
+            if (!editorMount) {
+                return;
+            }
+            if (!window.CPCreateEditor || 'function' !== typeof window.CPCreateEditor.create) {
+                enableEditorFallback();
+                return;
+            }
+            try {
+                editor = window.CPCreateEditor.create({
+                    element: editorMount,
+                    content: '',
+                    placeholder: 'Start writing your story...',
+                    label: 'Article body',
+                    onUpdate: function () {
+                        refreshToolbar();
+                        markDirty();
+                    },
+                    onSelectionUpdate: refreshToolbar
+                });
+            } catch (error) {
+                editor = null;
+                enableEditorFallback();
+                if (window.console && window.console.error) {
+                    window.console.error('Create Article editor failed to start.', error);
+                }
+                return;
+            }
+            if (!editor) {
+                enableEditorFallback();
+                return;
+            }
+            editorMount.hidden = false;
+            if (draftInput) {
+                draftInput.hidden = true;
+            }
+            if (toolbar) {
+                toolbar.hidden = false;
+            }
+            bindToolbar();
+            refreshToolbar();
+        }
+
+        /* ------------------------------------------------------------------
+         * Document serialization
+         *
+         * The editor document is converted into the exact block list the
+         * existing article save handler already accepts:
+         *   heading  -> { type: 'heading', level, content }   (inline HTML)
+         *   paragraph-> { type: 'paragraph', content }        (block HTML)
+         *   image    -> { type: 'image', source, attachment_id, url, alt, caption }
+         *   video    -> { type: 'video', url, caption }
+         * Headings, lists, quotes and rules inside the canvas become the same
+         * paragraph/heading blocks the Edit Article builder produces, so the
+         * renderer and stored post content stay unchanged.
+         * ---------------------------------------------------------------- */
+        function escapeAttr(value) {
+            return escapeHtml(value).replace(/`/g, '&#96;');
+        }
+
+        function safeHref(value) {
+            var href = String(value || '').trim();
+            return /^(https?:\/\/|mailto:|\/)/i.test(href) ? href : '';
+        }
+
+        function inlineHtml(nodes) {
+            var html = '';
+            (nodes || []).forEach(function (node) {
+                if ('hardBreak' === node.type) {
+                    html += '<br>';
+                    return;
+                }
+                if ('text' !== node.type) {
+                    return;
+                }
+                var text = escapeHtml(node.text || '');
+                var link = null;
+                (node.marks || []).forEach(function (mark) {
+                    if ('bold' === mark.type) {
+                        text = '<strong>' + text + '</strong>';
+                    } else if ('italic' === mark.type) {
+                        text = '<em>' + text + '</em>';
+                    } else if ('underline' === mark.type) {
+                        text = '<u>' + text + '</u>';
+                    } else if ('link' === mark.type) {
+                        link = mark.attrs || {};
+                    }
+                });
+                if (link) {
+                    var href = safeHref(link.href);
+                    if (href) {
+                        text = '<a href="' + escapeAttr(href) + '"' +
+                            (link.target ? ' target="' + escapeAttr(link.target) + '"' : '') +
+                            ' rel="noopener nofollow">' + text + '</a>';
+                    }
+                }
+                html += text;
+            });
+            return html;
+        }
+
+        function listHtml(node) {
+            var tag = 'bulletList' === node.type ? 'ul' : 'ol';
+            var items = (node.content || []).map(function (item) {
+                var inner = (item.content || []).map(function (child) {
+                    if ('paragraph' === child.type) {
+                        return inlineHtml(child.content);
+                    }
+                    if ('bulletList' === child.type || 'orderedList' === child.type) {
+                        return listHtml(child);
+                    }
+                    return '';
+                }).join('');
+                return '<li>' + inner + '</li>';
+            }).join('');
+            return '<' + tag + '>' + items + '</' + tag + '>';
+        }
+
+        function blockquoteHtml(node) {
+            var inner = (node.content || []).map(function (child) {
+                if ('paragraph' === child.type) {
+                    var content = inlineHtml(child.content);
+                    return content ? '<p>' + content + '</p>' : '';
+                }
+                if ('bulletList' === child.type || 'orderedList' === child.type) {
+                    return listHtml(child);
+                }
+                return '';
+            }).join('');
+            return inner ? '<blockquote>' + inner + '</blockquote>' : '';
+        }
+
+        function editorBlocks(json) {
+            var blocks = [];
+            ((json && json.content) || []).forEach(function (node) {
+                if ('heading' === node.type) {
+                    var headingContent = inlineHtml(node.content);
+                    var level = Number(node.attrs && node.attrs.level) || 2;
+                    if (!stripHtml(headingContent)) {
+                        return;
+                    }
+                    blocks.push({
+                        type: 'heading',
+                        level: Math.min(6, Math.max(1, level)),
+                        content: headingContent
+                    });
+                    return;
+                }
+                if ('paragraph' === node.type) {
+                    var content = inlineHtml(node.content);
+                    if (!stripHtml(content)) {
+                        return;
+                    }
+                    blocks.push({ type: 'paragraph', content: '<p>' + content + '</p>' });
+                    return;
+                }
+                if ('bulletList' === node.type || 'orderedList' === node.type) {
+                    blocks.push({ type: 'paragraph', content: listHtml(node) });
+                    return;
+                }
+                if ('blockquote' === node.type) {
+                    var quote = blockquoteHtml(node);
+                    if (quote) {
+                        blocks.push({ type: 'paragraph', content: quote });
+                    }
+                    return;
+                }
+                if ('horizontalRule' === node.type) {
+                    blocks.push({ type: 'paragraph', content: '<hr>' });
+                    return;
+                }
+                if ('cpImage' === node.type) {
+                    var imageAttrs = node.attrs || {};
+                    blocks.push({
+                        type: 'image',
+                        source: 'url' === imageAttrs.source ? 'url' : 'media',
+                        attachment_id: Number(imageAttrs.attachmentId) || 0,
+                        url: imageAttrs.url || '',
+                        alt: imageAttrs.alt || '',
+                        caption: imageAttrs.caption || ''
+                    });
+                    return;
+                }
+                if ('cpVideo' === node.type) {
+                    var videoAttrs = node.attrs || {};
+                    blocks.push({
+                        type: 'video',
+                        url: videoAttrs.url || '',
+                        caption: videoAttrs.caption || ''
+                    });
+                    return;
+                }
+            });
+            return blocks;
+        }
+
         function draftParagraphs(value) {
             return String(value || '')
                 .replace(/\r\n/g, '\n')
@@ -572,7 +1074,7 @@
         }
 
         function collectBlocks() {
-            return draftBlocks();
+            return editor ? editorBlocks(editor.getJSON()) : draftBlocks();
         }
 
         /* ------------------------------------------------------------------
@@ -648,7 +1150,151 @@
             }
         }
 
+        function currentHeroSource() {
+            return heroSource();
+        }
+
+        function saveDraftBackup() {
+            try {
+                var backup = {
+                    savedAt: Date.now(),
+                    title: titleInput ? titleInput.value : '',
+                    excerpt: excerptInput ? excerptInput.value : '',
+                    status: statusSelect ? statusSelect.value : 'draft',
+                    category: (root.querySelector('[name="category"]') || {}).value || '',
+                    heroSource: currentHeroSource(),
+                    heroAttachment: heroField ? (heroField.querySelector('[data-cp-hero-attachment]').value || '0') : '0',
+                    heroUrl: heroField ? ((heroField.querySelector('[data-cp-hero-url]') || {}).value || '') : '',
+                    homepageFeatured: homepageFeatureInput ? !!homepageFeatureInput.checked : false,
+                    authorMode: authorMode ? authorMode.value : 'account',
+                    authorUserId: authorUserId ? authorUserId.value : '',
+                    authorCustom: authorCustom ? authorCustom.value : '',
+                    authorDisplay: authorDisplayInput ? authorDisplayInput.value : '',
+                    body: editor ? editor.getJSON() : (draftInput ? draftInput.value : '')
+                };
+                window.sessionStorage.setItem('cp-create-article-draft', JSON.stringify(backup));
+            } catch (error) {
+                // Storage is a convenience; never block saving if it fails.
+            }
+        }
+
+        function clearDraftBackup() {
+            try {
+                window.sessionStorage.removeItem('cp-create-article-draft');
+            } catch (error) {
+                // Ignore storage errors.
+            }
+        }
+
+        function restoreDraftBackup() {
+            var raw = null;
+            try {
+                raw = window.sessionStorage.getItem('cp-create-article-draft');
+            } catch (error) {
+                return;
+            }
+            if (!raw) {
+                return;
+            }
+            var backup = null;
+            try {
+                backup = JSON.parse(raw);
+            } catch (error) {
+                clearDraftBackup();
+                return;
+            }
+            if (!backup || !backup.savedAt || (Date.now() - backup.savedAt) > 7200000) {
+                clearDraftBackup();
+                return;
+            }
+            // Only restore when the form is effectively empty, so a normal
+            // visit to Create Article is not overwritten.
+            var titleEmpty = !titleInput || '' === titleInput.value.trim();
+            var bodyEmpty = editor ? !editor.getText().trim() : (!draftInput || '' === draftInput.value.trim());
+            if (!titleEmpty || !bodyEmpty) {
+                return;
+            }
+
+            if (titleInput && backup.title) {
+                titleInput.value = backup.title;
+            }
+            if (excerptInput && backup.excerpt) {
+                excerptInput.value = backup.excerpt;
+                updateExcerptCount();
+            }
+            if (statusSelect && backup.status) {
+                statusSelect.value = backup.status;
+                updateSaveLabel();
+            }
+            var categorySelect = root.querySelector('[name="category"]');
+            if (categorySelect && backup.category) {
+                categorySelect.value = backup.category;
+            }
+            if (heroField) {
+                var noneRadio = heroField.querySelector('[data-cp-hero-source][value="none"]');
+                var mediaRadio = heroField.querySelector('[data-cp-hero-source][value="media"]');
+                var urlRadio = heroField.querySelector('[data-cp-hero-source][value="url"]');
+                if ('media' === backup.heroSource && mediaRadio) {
+                    mediaRadio.checked = true;
+                } else if ('url' === backup.heroSource && urlRadio) {
+                    urlRadio.checked = true;
+                } else if (noneRadio) {
+                    noneRadio.checked = true;
+                }
+                var attachmentInput = heroField.querySelector('[data-cp-hero-attachment]');
+                if (attachmentInput) {
+                    attachmentInput.value = backup.heroAttachment || '0';
+                }
+                var urlInput = heroField.querySelector('[data-cp-hero-url]');
+                if (urlInput && backup.heroUrl) {
+                    urlInput.value = backup.heroUrl;
+                }
+                refreshHeroControls();
+            }
+            if (homepageFeatureInput) {
+                homepageFeatureInput.checked = !!backup.homepageFeatured;
+            }
+            if (authorMode && backup.authorMode) {
+                authorMode.value = backup.authorMode;
+            }
+            if (authorUserId && backup.authorUserId) {
+                authorUserId.value = backup.authorUserId;
+            }
+            if (authorCustom && backup.authorCustom) {
+                authorCustom.value = backup.authorCustom;
+            }
+            if (authorDisplayInput && backup.authorDisplay) {
+                authorDisplayInput.value = backup.authorDisplay;
+            }
+            if (authorDisplayText && backup.authorDisplay) {
+                authorDisplayText.textContent = backup.authorDisplay;
+            }
+            if (editor && backup.body && 'object' === typeof backup.body) {
+                try {
+                    editor.commands.setContent(backup.body);
+                } catch (error) {
+                    // Fall back to leaving the editor empty.
+                }
+            } else if (!editor && draftInput && 'string' === typeof backup.body) {
+                draftInput.value = backup.body;
+            }
+
+            if (restoreBanner) {
+                restoreBanner.hidden = false;
+            }
+        }
+
+        if (discardRestore) {
+            discardRestore.addEventListener('click', function () {
+                clearDraftBackup();
+                if (restoreBanner) {
+                    restoreBanner.hidden = true;
+                }
+            });
+        }
+
         function submitWithBlocks(blocks) {
+            saveDraftBackup();
             hiddenBlocks.value = JSON.stringify(blocks);
             setSaving(true);
             setSaveState('saving', 'Saving...');
@@ -695,6 +1341,19 @@
             }
         }
 
+        document.addEventListener('keydown', function (event) {
+            if ('Escape' === event.key) {
+                if (linkDialog && !linkDialog.hidden) {
+                    closeLinkDialog(true);
+                }
+                if (videoDialog && !videoDialog.hidden) {
+                    closeVideoDialog(true);
+                }
+            }
+        });
+
+        initEditor();
+        restoreDraftBackup();
         updateSaveLabel();
         setSaveState('unsaved', 'Unsaved');
     });

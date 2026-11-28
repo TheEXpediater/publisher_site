@@ -169,6 +169,9 @@ function cp_rich_paragraph_allowed_html()
         'ol' => ['class' => true, 'style' => true],
         'li' => ['style' => true],
         'blockquote' => ['class' => true, 'style' => true],
+        // A horizontal rule is content on its own; the Create Article editor
+        // stores dividers inside paragraph blocks.
+        'hr' => ['class' => true, 'style' => true],
         'span' => ['class' => true, 'style' => true],
         'table' => ['class' => true, 'style' => true],
         'caption' => ['style' => true],
@@ -236,7 +239,14 @@ function cp_sanitize_rich_paragraph_html($content)
 
 function cp_rich_paragraph_has_content($content)
 {
-    $plain_content = html_entity_decode(wp_strip_all_tags((string) $content), ENT_QUOTES, 'UTF-8');
+    $content = (string) $content;
+
+    // A divider renders without text, so it still counts as paragraph content.
+    if (preg_match('/<hr\b/i', $content)) {
+        return true;
+    }
+
+    $plain_content = html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8');
     $plain_content = preg_replace('/\x{00A0}/u', ' ', (string) $plain_content);
 
     return '' !== trim((string) $plain_content);

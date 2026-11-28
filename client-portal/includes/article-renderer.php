@@ -61,7 +61,8 @@ function cp_render_article_paragraph_block($content)
 
     $allowed_html = function_exists('cp_rich_paragraph_allowed_html') ? cp_rich_paragraph_allowed_html() : wp_kses_allowed_html('post');
 
-    if (preg_match('/<(?:p|blockquote|ul|ol|table)\b/i', $clean_content)) {
+    // Divider-only content must not be wrapped in a paragraph.
+    if (preg_match('/<(?:p|blockquote|ul|ol|table|hr)\b/i', $clean_content)) {
         return wp_kses($clean_content, $allowed_html);
     }
 

@@ -248,9 +248,84 @@ $selected_category = absint($article_data['category']);
                 <p class="cp-details-subheading"><?php esc_html_e('Compose your article in the document below.', 'client-portal'); ?></p>
             </div>
             <p class="cp-editor-alert" data-cp-editor-error role="alert" hidden></p>
+            <p class="cp-editor-alert" data-cp-editor-fallback role="alert" hidden><?php esc_html_e('The visual editor could not start in this browser. Your text can still be written and saved in the plain-text area below.', 'client-portal'); ?></p>
+            <div class="cp-editor-alert" data-cp-restore-banner role="status" hidden>
+                <span><?php esc_html_e('Your previous unsaved copy was restored.', 'client-portal'); ?></span>
+                <button type="button" class="cp-link-button" data-cp-discard-restore><?php esc_html_e('Discard', 'client-portal'); ?></button>
+            </div>
+
+            <div class="cp-editor-toolbar" data-cp-toolbar role="toolbar" aria-label="<?php esc_attr_e('Article formatting', 'client-portal'); ?>" aria-controls="cp-doc-editor" hidden>
+                <div class="cp-toolbar-group">
+                    <label class="cp-toolbar-label" for="cp-toolbar-block"><?php esc_html_e('Text style', 'client-portal'); ?></label>
+                    <select class="cp-toolbar-select" id="cp-toolbar-block" data-cp-cmd="block">
+                        <option value="paragraph"><?php esc_html_e('Paragraph', 'client-portal'); ?></option>
+                        <option value="1"><?php esc_html_e('Heading 1', 'client-portal'); ?></option>
+                        <option value="2"><?php esc_html_e('Heading 2', 'client-portal'); ?></option>
+                        <option value="3"><?php esc_html_e('Heading 3', 'client-portal'); ?></option>
+                    </select>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="bold" aria-label="<?php esc_attr_e('Bold', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bold', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="italic" aria-label="<?php esc_attr_e('Italic', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Italic', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="underline" aria-label="<?php esc_attr_e('Underline', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Underline', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-underline" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="link" aria-label="<?php esc_attr_e('Add link', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Add link', 'client-portal'); ?>"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="unlink" aria-label="<?php esc_attr_e('Remove link', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Remove link', 'client-portal'); ?>" disabled><i class="bi bi-slash-circle" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="image" aria-label="<?php esc_attr_e('Insert image', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Insert image', 'client-portal'); ?>"><i class="bi bi-image" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="video" aria-label="<?php esc_attr_e('Insert video', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Insert video', 'client-portal'); ?>"><i class="bi bi-play-circle" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="bulletList" aria-label="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="orderedList" aria-label="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="blockquote" aria-label="<?php esc_attr_e('Quote', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Quote', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-quote" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="horizontalRule" aria-label="<?php esc_attr_e('Divider', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Divider', 'client-portal'); ?>"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-separator" role="presentation"></div>
+                <div class="cp-toolbar-group">
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="undo" aria-label="<?php esc_attr_e('Undo', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Undo', 'client-portal'); ?>"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-cmd="redo" aria-label="<?php esc_attr_e('Redo', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Redo', 'client-portal'); ?>"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+                </div>
+            </div>
+
+            <div class="cp-insert-dialog" data-cp-link-dialog role="dialog" aria-labelledby="cp-link-dialog-title" hidden>
+                <h4 id="cp-link-dialog-title"><?php esc_html_e('Add link', 'client-portal'); ?></h4>
+                <div class="cp-field">
+                    <label class="cp-label" for="cp-link-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>
+                    <input type="text" class="cp-input" id="cp-link-url" data-cp-link-url placeholder="https://example.com" autocomplete="off">
+                    <p class="cp-field-help"><?php esc_html_e('Paste a full web address, an email (mailto:) or a site path starting with /.', 'client-portal'); ?></p>
+                    <p class="cp-field-error" data-cp-link-error hidden><?php esc_html_e('Enter a valid web address, email link or site path.', 'client-portal'); ?></p>
+                </div>
+                <div class="cp-insert-dialog-actions">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-link-cancel><?php esc_html_e('Cancel', 'client-portal'); ?></button>
+                    <button type="button" class="btn btn-primary btn-sm" data-cp-link-apply><?php esc_html_e('Apply link', 'client-portal'); ?></button>
+                </div>
+            </div>
+
+            <div class="cp-insert-dialog" data-cp-video-dialog role="dialog" aria-labelledby="cp-video-dialog-title" hidden>
+                <h4 id="cp-video-dialog-title"><?php esc_html_e('Insert video', 'client-portal'); ?></h4>
+                <div class="cp-field">
+                    <label class="cp-label" for="cp-video-url"><?php esc_html_e('Video URL', 'client-portal'); ?></label>
+                    <input type="text" class="cp-input" id="cp-video-url" data-cp-video-url placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+                    <p class="cp-field-help"><?php esc_html_e('Paste a YouTube, Vimeo or direct video URL.', 'client-portal'); ?></p>
+                    <p class="cp-field-error" data-cp-video-error hidden><?php esc_html_e('Enter a valid video URL.', 'client-portal'); ?></p>
+                </div>
+                <div class="cp-insert-dialog-actions">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-video-cancel><?php esc_html_e('Cancel', 'client-portal'); ?></button>
+                    <button type="button" class="btn btn-primary btn-sm" data-cp-video-apply><?php esc_html_e('Insert video', 'client-portal'); ?></button>
+                </div>
+            </div>
+
             <div class="cp-doc-workspace">
                 <div class="cp-doc-sheet">
-                    <label class="cp-visually-hidden-label" for="cp-doc-draft"><?php esc_html_e('Article body', 'client-portal'); ?></label>
+                    <div class="cp-doc-editor" id="cp-doc-editor" data-cp-editor aria-label="<?php esc_attr_e('Article body', 'client-portal'); ?>"></div>
+                    <label class="cp-visually-hidden-label" for="cp-doc-draft"><?php esc_html_e('Article body (plain text)', 'client-portal'); ?></label>
                     <textarea class="cp-doc-draft" id="cp-doc-draft" data-cp-doc-draft rows="18" placeholder="<?php esc_attr_e('Start writing your story...', 'client-portal'); ?>"></textarea>
                 </div>
             </div>
