@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.11.0
+Enterprise1979 Publisher Portal 3.13.1
 
 WordPress owner account
 enterpriseenteng@gmail.com
@@ -298,3 +298,28 @@ Version 3.8.5 single-article alignment refinement:
 - Adds a read-only article detail screen (cp-article-view) so any portal role can open a draft or private article from the listing. It shows title, status, author, date, category, hero image, and rendered blocks, with no save/edit actions. Published rows keep their existing public View link; every other row links to this screen.
 - No change to role definitions, capability grants, ownership checks, article save/publish/delete handlers, or direct-request authorisation: Authors still cannot publish, cannot edit published articles, and cannot edit another account's article, and those rules continue to be enforced server-side rather than by hidden controls.
 - No change to Categories, Pages, Page Builder, Staff, navigation, Analytics, Activity Logs, Users, Settings, login limiter, or any public frontend rendering.
+
+3.12.0 Shared Create/Edit article document editor
+- Edit Article now renders the same Details/Write workspace and Tiptap document editor as Create Article; templates/article-edit.php and assets/js/article-builder.js are no longer loaded on that screen. Create and Edit share assets/js/article-create.js, which reads its mode from the page.
+- Edit Article preloads the stored Article blocks as editor HTML through cp_article_blocks_to_editor_html(), so legacy heading, paragraph, image, video and table blocks keep their text, media and structure instead of being dropped. A legacy table caption is kept as an italic paragraph because the editor's table extension has no caption slot.
+- Adds font-family and font-size dropdowns backed by a server-side allowlist (cp_article_editor_font_families()) and a strict inline CSS sanitizer. Unlisted fonts, oversized sizes, and properties such as background/url are stripped on save; stored fonts, sizes and alignment therefore render on the public article and are restored when the article is reopened.
+- Adds visible left/centre/right/justify alignment buttons with active states, and an Insert menu containing a real 3x3 table with a header row plus table row/column/delete commands when the cursor is in a table. Tables serialize into the existing `table` block contract (caption, has_header, rows) and render through the existing frontend table styles.
+- Empty paragraphs are now valid article content: an author can leave blank lines between sections, they survive save/reopen, and they render as a real spacer paragraph instead of collapsing. An article containing only blank paragraphs is still rejected.
+- Toolbar icons are larger with clearer hover/active/disabled states; the toolbar wraps instead of scrolling horizontally on narrow screens.
+- Successful Create and Edit saves still redirect to Article Library with the existing created/updated notice. A failed save keeps the author on the editor page and restores the unsaved document from session storage, keyed to the article and its stored revision so a successful save cannot resurrect a stale copy.
+- No changes to article storage, permissions, nonces, publish/approval workflow, Categories, Pages, Page Builder, Staff, navigation, homepage, login limiter, or the public article layout beyond the added spacing/alignment CSS.
+
+3.13.0 Document-style article editor layout and colour tools
+- Removes the redundant "Write Article" heading and its subtitle from the Write tab; the toolbar is now the first element of the writing workspace.
+- The formatting toolbar spans the full width of the grey writing workspace directly under the Details/Write tabs instead of being capped at the 840px page width. The white document page stays centred at its existing maximum width underneath it.
+- The block-style dropdown now reads "Normal text" for paragraphs; heading options and the stored block schema are unchanged.
+- Replaces the named font-size categories with a numeric size control (typed value plus decrease/increase buttons, 8-72px). Values are still stored as px and sanitised by the existing inline style allowlist.
+- Adds text colour and highlight controls with compact floating palettes, active swatch feedback and reset actions. Highlight is stored as an allowlisted background-color on the existing text-style span, so no new storage format is introduced; the sanitizer only accepts the palette's own highlight values.
+- The link and video interfaces are now small floating popovers anchored to the selection (or their toolbar button), clamped to the viewport, closing on Escape and outside clicks. They no longer insert a panel into the document flow, so the page never reflows while the author is writing.
+- Toolbar controls are grouped into typography, text formatting, paragraph formatting and insertion/editing blocks with separators and consistent button sizes.
+- No changes to article storage, permissions, nonces, save handlers, library redirects, draft recovery, tables, media insertion, Categories, Pages, Page Builder, Staff, navigation, homepage, login limiter, or the public article layout.
+
+3.13.1 Document editor colour tools and popover corrections
+- Registers Tiptap's Color and BackgroundColor extensions in the shared editor bundle. The 3.13.0 colour and highlight palettes called setColor()/setBackgroundColor() commands that the bundle never installed, so picking a swatch raised "chain.setColor is not a function". Both palettes now apply, reset and persist colours and highlights.
+- The video URL popover now anchors to its own toolbar button instead of the current caret, so it always opens in the same place above the document.
+- No change to the editor markup, article storage format, inline style allowlists, permissions, nonces, save handlers, or the public article layout.

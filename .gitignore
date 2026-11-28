@@ -4,3 +4,6 @@
 
 # Local release artifacts (not tracked)
 /release-artifacts/
+
+# Build tooling dependencies (the vendored bundle is committed)
+client-portal/build/node_modules/

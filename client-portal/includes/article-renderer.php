@@ -20,7 +20,9 @@ function cp_render_article_blocks($blocks)
                     ? cp_sanitize_rich_heading_html(isset($block['content']) ? $block['content'] : '')
                     : esc_html(isset($block['content']) ? $block['content'] : '');
                 $allowed_heading_html = function_exists('cp_rich_heading_allowed_html') ? cp_rich_heading_allowed_html() : wp_kses_allowed_html('post');
-                $html[] = sprintf('<h%1$d>%2$s</h%1$d>', $level, wp_kses($heading_content, $allowed_heading_html));
+                $heading_align = isset($block['align']) ? sanitize_key($block['align']) : '';
+                $heading_class = in_array($heading_align, ['left', 'center', 'right', 'justify'], true) ? ' class="cp-align-' . esc_attr($heading_align) . '"' : '';
+                $html[] = sprintf('<h%1$d%3$s>%2$s</h%1$d>', $level, wp_kses($heading_content, $allowed_heading_html), $heading_class);
                 break;
 
             case 'paragraph':
@@ -55,13 +57,27 @@ function cp_render_article_paragraph_block($content)
         return '';
     }
 
+    /*
+     * An intentionally blank paragraph is spacing the author asked for. It
+     * must keep a real line box on the published page instead of collapsing
+     * to zero height, but screen readers should skip the empty line.
+     */
+    $has_non_text_content = preg_match('/<(?:hr|table|ul|ol|blockquote|img|figure)\b/i', $clean_content);
+    $has_visible_text = function_exists('cp_rich_paragraph_has_content')
+        ? cp_rich_paragraph_has_content($clean_content)
+        : '' !== trim(wp_strip_all_tags($clean_content));
+    if (!$has_non_text_content && !$has_visible_text) {
+        return '<p class="cp-empty-paragraph" aria-hidden="true">&nbsp;</p>';
+    }
+
     if (false === strpos($clean_content, '<')) {
         return wpautop(esc_html($clean_content));
     }
 
     $allowed_html = function_exists('cp_rich_paragraph_allowed_html') ? cp_rich_paragraph_allowed_html() : wp_kses_allowed_html('post');
 
-    if (preg_match('/<(?:p|blockquote|ul|ol|table)\b/i', $clean_content)) {
+    // Divider-only content must not be wrapped in a paragraph.
+    if (preg_match('/<(?:p|blockquote|ul|ol|table|hr)\b/i', $clean_content)) {
         return wp_kses($clean_content, $allowed_html);
     }
 

@@ -1147,6 +1147,13 @@ body.enterprise-category-archive-page #content:has(.enterprise-category-archive)
 .enterprise-article-body .cp-align-left { text-align: left; }
 .enterprise-article-body .cp-align-center { text-align: center; }
 .enterprise-article-body .cp-align-right { text-align: right; }
+.enterprise-article-body .cp-align-justify { text-align: justify; }
+
+/* An intentionally blank paragraph is spacing the author asked for. */
+.enterprise-article-body .cp-empty-paragraph {
+    min-height: 1.4em;
+    margin: 0;
+}
 
 .enterprise-article-body h1,
 .enterprise-article-body h2,

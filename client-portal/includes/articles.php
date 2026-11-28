@@ -321,13 +321,21 @@ function cp_render_article_builder_page($mode)
         ],
     ];
 
-    $template = $is_edit ? 'article-edit' : 'article-create';
-    cp_render_page($template, [
+    /*
+     * Create and Edit Article share one document-editor workspace. The old
+     * block-by-block builder is no longer used for Edit Article, so both
+     * modes render templates/article-create.php with the same Tiptap editor.
+     */
+    cp_render_page('article-create', [
         'page_title' => $is_edit ? __('Edit Article', 'client-portal') : __('Create Article', 'client-portal'),
         'builder_mode' => $mode,
         'article' => $post,
         'article_data' => $article_data,
         'blocks' => $blocks,
+        'editor_content' => cp_article_blocks_to_editor_html($blocks),
+        'editor_mode' => $is_edit ? 'edit' : 'create',
+        'editor_article_id' => $post instanceof WP_Post ? absint($post->ID) : 0,
+        'editor_article_modified' => $post instanceof WP_Post ? (string) $post->post_modified_gmt : '',
         'categories' => get_categories(['hide_empty' => false]),
         'author_accounts' => cp_get_article_author_accounts(),
         'notice' => cp_request_notice(),

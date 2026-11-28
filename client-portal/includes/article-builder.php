@@ -36,6 +36,174 @@ function cp_article_block_boolean_value($block, $key, $default = false)
     return false;
 }
 
+/**
+ * Font stacks the document editor may store. The editor toolbar, the inline
+ * style sanitizer and the frontend CSS all share this allowlist so no
+ * arbitrary CSS value can reach the database or the published page.
+ */
+function cp_article_editor_font_families()
+{
+    return [
+        'Georgia, serif',
+        'Times New Roman, Times, serif',
+        'Arial, Helvetica, sans-serif',
+        'Helvetica, Arial, sans-serif',
+        'Verdana, Geneva, sans-serif',
+        'Tahoma, Geneva, sans-serif',
+        'Trebuchet MS, Helvetica, sans-serif',
+        'Courier New, Courier, monospace',
+    ];
+}
+
+function cp_article_editor_font_sizes()
+{
+    return [13, 15, 17, 20, 24, 28];
+}
+
+/**
+ * Text colours offered by the document editor toolbar. Stored colours are
+ * also accepted when they match this palette, so no arbitrary value can be
+ * injected through the style attribute.
+ */
+function cp_article_editor_text_colors()
+{
+    return [
+        '#101828' => 'Dark',
+        '#475467' => 'Gray',
+        '#b42318' => 'Red',
+        '#b54708' => 'Orange',
+        '#ca8504' => 'Gold',
+        '#067647' => 'Green',
+        '#175cd3' => 'Blue',
+        '#5925dc' => 'Purple',
+    ];
+}
+
+/**
+ * Highlight colours offered by the document editor toolbar. This list is the
+ * only source of truth for a stored background-color declaration.
+ */
+function cp_article_editor_highlight_colors()
+{
+    return [
+        '#fff3a3' => 'Yellow',
+        '#d1f7c4' => 'Green',
+        '#cce6ff' => 'Blue',
+        '#ffd6e7' => 'Pink',
+        '#ffd8a8' => 'Orange',
+        '#e9d7ff' => 'Purple',
+        '#e4e7ec' => 'Gray',
+    ];
+}
+
+function cp_article_editor_text_alignments()
+{
+    return ['left', 'center', 'right', 'justify'];
+}
+
+function cp_article_editor_normalize_font_family($value)
+{
+    $normalized = str_replace(['"', "'", '&quot;', '&#039;'], '', (string) $value);
+    $normalized = preg_replace('/\s+/', ' ', $normalized);
+    $normalized = preg_replace('/\s*,\s*/', ', ', (string) $normalized);
+
+    return trim((string) $normalized);
+}
+
+/**
+ * Keeps only the inline CSS declarations the editor is allowed to store:
+ * an allowlisted font stack, a preset font size, text alignment, and a plain
+ * colour or weight that older articles may already contain.
+ */
+function cp_sanitize_inline_style($style)
+{
+    $style = html_entity_decode((string) $style, ENT_QUOTES, 'UTF-8');
+    $declarations = [];
+
+    foreach (explode(';', $style) as $declaration) {
+        if (false === strpos($declaration, ':')) {
+            continue;
+        }
+
+        list($property, $value) = array_map('trim', explode(':', $declaration, 2));
+        $property = strtolower($property);
+        $value = trim($value);
+
+        if ('' === $property || '' === $value) {
+            continue;
+        }
+
+        if ('font-family' === $property) {
+            $normalized = cp_article_editor_normalize_font_family($value);
+            foreach (cp_article_editor_font_families() as $allowed_font) {
+                if (0 === strcasecmp($normalized, cp_article_editor_normalize_font_family($allowed_font))) {
+                    $declarations[] = 'font-family: ' . $allowed_font;
+                    break;
+                }
+            }
+            continue;
+        }
+
+        if ('font-size' === $property) {
+            if (preg_match('/^(\d{1,2})(?:\.\d{1,2})?(px|em|rem|%)$/i', $value, $matches)) {
+                $size = (int) $matches[1];
+                if ($size >= 8 && $size <= 72) {
+                    $declarations[] = 'font-size: ' . $size . strtolower($matches[2]);
+                }
+            }
+            continue;
+        }
+
+        if ('text-align' === $property) {
+            $value = strtolower($value);
+            if (in_array($value, cp_article_editor_text_alignments(), true)) {
+                $declarations[] = 'text-align: ' . $value;
+            }
+            continue;
+        }
+
+        if ('color' === $property) {
+            if (in_array(strtolower($value), array_map('strtolower', array_keys(cp_article_editor_text_colors())), true)) {
+                $declarations[] = 'color: ' . strtolower($value);
+            } elseif (preg_match('/^#[0-9a-f]{3,8}$/i', $value) || preg_match('/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d{1,3}))?\s*\)$/', $value)) {
+                // Older articles may already store a safe colour value.
+                $declarations[] = 'color: ' . $value;
+            }
+            continue;
+        }
+
+        if ('background-color' === $property) {
+            if (in_array(strtolower($value), array_map('strtolower', array_keys(cp_article_editor_highlight_colors())), true)) {
+                $declarations[] = 'background-color: ' . strtolower($value);
+            }
+            continue;
+        }
+
+        if ('font-weight' === $property) {
+            $value = strtolower($value);
+            if (in_array($value, ['normal', 'bold'], true) || preg_match('/^[1-9]00$/', $value)) {
+                $declarations[] = 'font-weight: ' . $value;
+            }
+            continue;
+        }
+    }
+
+    return implode('; ', array_values(array_unique($declarations)));
+}
+
+function cp_filter_inline_style_attributes($html)
+{
+    return (string) preg_replace_callback(
+        '/\sstyle=(["\'])(.*?)\1/is',
+        static function ($matches) {
+            $style = cp_sanitize_inline_style($matches[2]);
+
+            return '' === $style ? '' : ' style="' . esc_attr($style) . '"';
+        },
+        (string) $html
+    );
+}
+
 function cp_rich_heading_allowed_html()
 {
     return [
@@ -81,6 +249,7 @@ function cp_sanitize_rich_heading_html($content)
 {
     $content = is_scalar($content) ? (string) $content : '';
     $content = wp_kses($content, cp_rich_heading_allowed_html());
+    $content = cp_filter_inline_style_attributes($content);
 
     if (function_exists('wp_targeted_link_rel')) {
         $content = wp_targeted_link_rel($content);
@@ -93,6 +262,7 @@ function cp_sanitize_rich_summary_html($content)
 {
     $content = is_scalar($content) ? (string) $content : '';
     $content = wp_kses($content, cp_rich_summary_allowed_html());
+    $content = cp_filter_inline_style_attributes($content);
 
     if (function_exists('wp_targeted_link_rel')) {
         $content = wp_targeted_link_rel($content);
@@ -169,6 +339,9 @@ function cp_rich_paragraph_allowed_html()
         'ol' => ['class' => true, 'style' => true],
         'li' => ['style' => true],
         'blockquote' => ['class' => true, 'style' => true],
+        // A horizontal rule is content on its own; the Create Article editor
+        // stores dividers inside paragraph blocks.
+        'hr' => ['class' => true, 'style' => true],
         'span' => ['class' => true, 'style' => true],
         'table' => ['class' => true, 'style' => true],
         'caption' => ['style' => true],
@@ -225,6 +398,7 @@ function cp_sanitize_rich_paragraph_html($content)
     $content = is_scalar($content) ? (string) $content : '';
     $content = wp_kses($content, cp_rich_paragraph_allowed_html());
     $content = cp_filter_rich_paragraph_classes($content);
+    $content = cp_filter_inline_style_attributes($content);
     $content = wp_kses($content, cp_rich_paragraph_allowed_html());
 
     if (function_exists('wp_targeted_link_rel')) {
@@ -236,7 +410,14 @@ function cp_sanitize_rich_paragraph_html($content)
 
 function cp_rich_paragraph_has_content($content)
 {
-    $plain_content = html_entity_decode(wp_strip_all_tags((string) $content), ENT_QUOTES, 'UTF-8');
+    $content = (string) $content;
+
+    // A divider renders without text, so it still counts as paragraph content.
+    if (preg_match('/<hr\b/i', $content)) {
+        return true;
+    }
+
+    $plain_content = html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8');
     $plain_content = preg_replace('/\x{00A0}/u', ' ', (string) $plain_content);
 
     return '' !== trim((string) $plain_content);
@@ -315,6 +496,9 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
     }
 
     $sanitized = [];
+    // Empty paragraph blocks are valid spacing, so an article is only
+    // rejected when none of its blocks carry real content.
+    $has_body_content = false;
     foreach ($blocks as $index => $block) {
         if (!is_array($block)) {
             return cp_article_block_error(__('One of the submitted blocks is invalid.', 'client-portal'));
@@ -331,14 +515,26 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
             if ($level < 1 || $level > 6 || ($require_content && !cp_rich_heading_has_content($content))) {
                 return cp_article_block_error(sprintf(__('Heading block %d is incomplete.', 'client-portal'), $index + 1));
             }
-            $sanitized[] = ['type' => 'heading', 'level' => $level, 'content' => $content];
+            $align = sanitize_key(cp_article_block_value($block, 'align'));
+            if (!in_array($align, cp_article_editor_text_alignments(), true)) {
+                $align = '';
+            }
+            if (cp_rich_heading_has_content($content)) {
+                $has_body_content = true;
+            }
+            $sanitized[] = ['type' => 'heading', 'level' => $level, 'content' => $content, 'align' => $align];
             continue;
         }
 
         if ('paragraph' === $type) {
             $content = cp_sanitize_rich_paragraph_html(cp_article_block_value($block, 'content'));
-            if ($require_content && !cp_rich_paragraph_has_content($content)) {
-                return cp_article_block_error(sprintf(__('Paragraph block %d is empty.', 'client-portal'), $index + 1));
+            /*
+             * A paragraph may be intentionally empty: pressing Enter twice
+             * is how authors add breathing room between sections. Content is
+             * still required overall - see the $has_body_content check below.
+             */
+            if (cp_rich_paragraph_has_content($content)) {
+                $has_body_content = true;
             }
             $sanitized[] = ['type' => 'paragraph', 'content' => $content];
             continue;
@@ -361,6 +557,7 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
             if ('url' === $source && $require_content && ('' === $image['url'] || false === wp_http_validate_url($image['url']))) {
                 return cp_article_block_error(sprintf(__('Image block %d needs a valid image URL.', 'client-portal'), $index + 1));
             }
+            $has_body_content = true;
             $sanitized[] = $image;
             continue;
         }
@@ -370,6 +567,7 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
             if (is_wp_error($table)) {
                 return $table;
             }
+            $has_body_content = true;
             $sanitized[] = $table;
             continue;
         }
@@ -378,6 +576,7 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
         if ($require_content && ('' === $url || false === wp_http_validate_url($url))) {
             return cp_article_block_error(sprintf(__('Video URL block %d needs a valid URL.', 'client-portal'), $index + 1));
         }
+        $has_body_content = true;
         $sanitized[] = [
             'type' => 'video',
             'url' => $url,
@@ -385,7 +584,7 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
         ];
     }
 
-    if ($require_content && empty($sanitized)) {
+    if ($require_content && (empty($sanitized) || !$has_body_content)) {
         return cp_article_block_error(__('Add at least one content block before saving.', 'client-portal'));
     }
 
@@ -428,6 +627,113 @@ function cp_get_article_blocks_for_editor($post = null)
     }
 
     return [];
+}
+
+/**
+ * Converts stored article blocks into the HTML document the shared Tiptap
+ * editor loads in Edit Article. This is the reverse of the editor's own
+ * serializer, so legacy blocks keep their text, media and structure instead
+ * of being dropped when an older article is reopened.
+ */
+function cp_article_blocks_to_editor_html($blocks)
+{
+    $html = [];
+
+    foreach ((array) $blocks as $block) {
+        if (!is_array($block) || empty($block['type'])) {
+            continue;
+        }
+
+        $type = sanitize_key($block['type']);
+
+        if ('heading' === $type) {
+            $level = min(6, max(1, absint(isset($block['level']) ? $block['level'] : 2)));
+            $align = isset($block['align']) ? sanitize_key($block['align']) : '';
+            $style = in_array($align, ['center', 'right', 'justify'], true) ? ' style="text-align: ' . esc_attr($align) . '"' : '';
+            $html[] = sprintf(
+                '<h%1$d%2$s>%3$s</h%1$d>',
+                $level,
+                $style,
+                cp_sanitize_rich_heading_html(isset($block['content']) ? $block['content'] : '')
+            );
+            continue;
+        }
+
+        if ('paragraph' === $type) {
+            $content = cp_sanitize_rich_paragraph_html(isset($block['content']) ? $block['content'] : '');
+            if ('' === $content) {
+                $html[] = '<p></p>';
+            } elseif (preg_match('/<(?:p|ul|ol|blockquote|table|hr|figure|div|pre|h[1-6])\b/i', $content)) {
+                $html[] = $content;
+            } else {
+                $html[] = '<p>' . $content . '</p>';
+            }
+            continue;
+        }
+
+        if ('image' === $type) {
+            $source = isset($block['source']) && 'url' === $block['source'] ? 'url' : 'media';
+            $attachment_id = isset($block['attachment_id']) ? absint($block['attachment_id']) : 0;
+            $url = isset($block['url']) ? (string) $block['url'] : '';
+            if ('media' === $source && $attachment_id) {
+                $url = (string) wp_get_attachment_image_url($attachment_id, 'large');
+            }
+            $html[] = sprintf(
+                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s"><img src="%3$s" alt="%4$s" loading="lazy"></div>',
+                esc_attr($source),
+                $attachment_id,
+                esc_url($url),
+                esc_attr(isset($block['alt']) ? $block['alt'] : ''),
+                esc_attr(isset($block['caption']) ? $block['caption'] : '')
+            );
+            continue;
+        }
+
+        if ('video' === $type) {
+            $html[] = sprintf(
+                '<div data-cp-block="video" data-url="%1$s" data-caption="%2$s"></div>',
+                esc_url(isset($block['url']) ? $block['url'] : ''),
+                esc_attr(isset($block['caption']) ? $block['caption'] : '')
+            );
+            continue;
+        }
+
+        if ('table' === $type) {
+            $sanitized = cp_sanitize_table_block($block, 0, false);
+            if (is_wp_error($sanitized) || empty($sanitized['rows'])) {
+                continue;
+            }
+
+            $rows = array_values($sanitized['rows']);
+            $header_row = !empty($sanitized['has_header']) ? array_shift($rows) : null;
+
+            // The editor's table extension has no caption slot, so keep an
+            // existing caption visible in the document instead of dropping it.
+            if ('' !== $sanitized['caption']) {
+                $html[] = '<p><em>' . esc_html($sanitized['caption']) . '</em></p>';
+            }
+
+            $table = '<table><tbody>';
+            if (is_array($header_row)) {
+                $table .= '<tr>';
+                foreach ($header_row as $cell) {
+                    $table .= '<th>' . esc_html($cell) . '</th>';
+                }
+                $table .= '</tr>';
+            }
+            foreach ($rows as $row) {
+                $table .= '<tr>';
+                foreach ((array) $row as $cell) {
+                    $table .= '<td>' . esc_html($cell) . '</td>';
+                }
+                $table .= '</tr>';
+            }
+            $table .= '</tbody></table>';
+            $html[] = $table;
+        }
+    }
+
+    return implode("\n", $html);
 }
 
 function cp_get_article_hero_image($post = null)
