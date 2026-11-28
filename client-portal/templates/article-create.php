@@ -4,13 +4,327 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-$builder_mode = 'create';
-cp_render_template('article-builder', [
-    'builder_mode' => $builder_mode,
-    'article' => $article,
-    'article_data' => $article_data,
-    'blocks' => $blocks,
-    'categories' => $categories,
-    'author_accounts' => $author_accounts,
-    'notice' => $notice,
-]);
+/*
+ * Create Article workspace.
+ *
+ * This template intentionally does not reuse templates/article-builder.php:
+ * the shared builder stays the Edit Article experience, while Create Article
+ * is the new two-stage (Details / Write) workspace. The submitted field names,
+ * nonce, save action and server-side handler are unchanged.
+ */
+
+$hero_image = isset($article_data['hero_image']) && is_array($article_data['hero_image'])
+    ? wp_parse_args(
+        $article_data['hero_image'],
+        [
+            'source' => 'none',
+            'attachment_id' => 0,
+            'url' => '',
+            'preview_url' => '',
+        ]
+    )
+    : ['source' => 'none', 'attachment_id' => 0, 'url' => '', 'preview_url' => ''];
+
+$hero_source = in_array($hero_image['source'], ['media', 'url', 'none'], true) ? $hero_image['source'] : 'none';
+
+$homepage_feature = isset($article_data['homepage_feature']) && is_array($article_data['homepage_feature'])
+    ? wp_parse_args(
+        $article_data['homepage_feature'],
+        [
+            'can_manage' => false,
+            'is_featured' => false,
+            'current_id' => 0,
+            'current_title' => '',
+        ]
+    )
+    : [
+        'can_manage' => false,
+        'is_featured' => false,
+        'current_id' => 0,
+        'current_title' => '',
+    ];
+
+$can_manage_homepage_feature = !empty($homepage_feature['can_manage']);
+$is_homepage_featured = !empty($homepage_feature['is_featured']);
+$current_homepage_feature_title = sanitize_text_field((string) $homepage_feature['current_title']);
+
+$author = isset($article_data['author']) && is_array($article_data['author'])
+    ? wp_parse_args(
+        $article_data['author'],
+        [
+            'mode' => 'account',
+            'user_id' => get_current_user_id(),
+            'custom' => '',
+            'display_name' => wp_get_current_user()->display_name,
+            'can_edit' => false,
+        ]
+    )
+    : cp_get_article_author_editor_data($article);
+
+$author_accounts = isset($author_accounts) && is_array($author_accounts) ? $author_accounts : [];
+$author_mode = 'custom' === $author['mode'] ? 'custom' : 'account';
+$author_user_id = absint($author['user_id']);
+$author_custom = cp_sanitize_article_custom_author($author['custom']);
+$author_display_name = sanitize_text_field((string) $author['display_name']);
+$can_edit_author = !empty($author['can_edit']);
+$author_avatar = 'account' === $author_mode && $author_user_id ? get_avatar($author_user_id, 44, '', $author_display_name) : '';
+
+$status = cp_sanitize_status($article_data['status']);
+$selected_category = absint($article_data['category']);
+?>
+<?php cp_render_admin_notice($notice); ?>
+<div class="cp-create-article" data-cp-create-root>
+    <form class="cp-create-form" id="cp-create-article-form" method="post" action="<?php echo esc_url(cp_admin_url('cp-article-create')); ?>" novalidate>
+        <?php wp_nonce_field('cp_save_article_builder', 'cp_article_builder_nonce'); ?>
+        <input type="hidden" name="cp_article_builder_action" value="save">
+        <input type="hidden" name="cp_article_blocks" id="cp-article-blocks" value="">
+
+        <header class="cp-create-head">
+            <div class="cp-create-head-text">
+                <nav class="cp-create-breadcrumb" aria-label="<?php esc_attr_e('Breadcrumb', 'client-portal'); ?>">
+                    <a href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('Articles', 'client-portal'); ?></a>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page"><?php esc_html_e('Create Article', 'client-portal'); ?></span>
+                </nav>
+                <div class="cp-create-title-row">
+                    <h2><?php esc_html_e('Create Article', 'client-portal'); ?></h2>
+                    <span class="cp-save-state" data-cp-save-state data-state="unsaved"><?php esc_html_e('Unsaved', 'client-portal'); ?></span>
+                </div>
+            </div>
+            <div class="cp-create-head-actions">
+                <a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('Cancel', 'client-portal'); ?></a>
+                <button type="submit" class="btn btn-primary cp-save-button" data-cp-save-button>
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                    <span data-cp-save-label><?php echo esc_html(cp_can_publish_directly() ? __('Save Article', 'client-portal') : __('Save Draft', 'client-portal')); ?></span>
+                </button>
+            </div>
+        </header>
+
+        <div class="cp-create-tabs" role="tablist" aria-label="<?php esc_attr_e('Create article steps', 'client-portal'); ?>">
+            <button type="button" class="cp-create-tab is-active" role="tab" id="cp-create-tab-details" aria-controls="cp-create-panel-details" aria-selected="true" data-cp-tab="details">
+                <span class="cp-create-tab-index" aria-hidden="true">1</span>
+                <span><?php esc_html_e('Details', 'client-portal'); ?></span>
+            </button>
+            <button type="button" class="cp-create-tab" role="tab" id="cp-create-tab-write" aria-controls="cp-create-panel-write" aria-selected="false" tabindex="-1" data-cp-tab="write">
+                <span class="cp-create-tab-index" aria-hidden="true">2</span>
+                <span><?php esc_html_e('Write', 'client-portal'); ?></span>
+            </button>
+        </div>
+
+        <section class="cp-create-panel cp-details-panel" id="cp-create-panel-details" role="tabpanel" aria-labelledby="cp-create-tab-details" tabindex="0" data-cp-panel="details">
+            <div class="cp-details-grid">
+                <div class="cp-details-main">
+                    <h3 class="cp-details-heading"><?php esc_html_e('Article Details', 'client-portal'); ?></h3>
+                    <p class="cp-details-subheading"><?php esc_html_e('Add the basic information about your article.', 'client-portal'); ?></p>
+
+                    <div class="cp-field">
+                        <label class="cp-label" for="cp-builder-title"><?php esc_html_e('Article title', 'client-portal'); ?></label>
+                        <input type="text" class="cp-input cp-input-title" id="cp-builder-title" name="title" value="<?php echo esc_attr($article_data['title']); ?>" placeholder="<?php esc_attr_e('Enter your article headline...', 'client-portal'); ?>" required autocomplete="off">
+                        <p class="cp-field-error" data-cp-error-for="title" hidden><?php esc_html_e('Enter an article title before saving.', 'client-portal'); ?></p>
+                    </div>
+
+                    <div class="cp-field">
+                        <label class="cp-label" for="cp-builder-excerpt"><?php esc_html_e('Excerpt', 'client-portal'); ?></label>
+                        <textarea class="cp-input cp-textarea" id="cp-builder-excerpt" name="excerpt" rows="5" placeholder="<?php esc_attr_e('Write a short introduction to your article...', 'client-portal'); ?>"><?php echo esc_textarea($article_data['excerpt']); ?></textarea>
+                        <div class="cp-field-foot">
+                            <span><?php esc_html_e('A plain summary used on article cards and listings.', 'client-portal'); ?></span>
+                            <span class="cp-field-count" data-cp-excerpt-count aria-live="polite"></span>
+                        </div>
+                    </div>
+
+                    <div class="cp-field-row">
+                        <div class="cp-field">
+                            <label class="cp-label" for="cp-builder-category"><?php esc_html_e('Category', 'client-portal'); ?></label>
+                            <select class="cp-input cp-select" id="cp-builder-category" name="category">
+                                <option value="0"><?php esc_html_e('Uncategorized', 'client-portal'); ?></option>
+                                <?php foreach ($categories as $category) : ?>
+                                    <option value="<?php echo esc_attr($category->term_id); ?>" <?php selected($selected_category, $category->term_id); ?>><?php echo esc_html($category->name); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="cp-field">
+                            <label class="cp-label" for="cp-builder-status"><?php esc_html_e('Status', 'client-portal'); ?></label>
+                            <select class="cp-input cp-select" id="cp-builder-status" name="status" data-cp-status>
+                                <option value="draft" <?php selected($status, 'draft'); ?>><?php esc_html_e('Draft', 'client-portal'); ?></option>
+                                <?php if (cp_can_publish_directly()) : ?>
+                                    <option value="publish" <?php selected($status, 'publish'); ?>><?php esc_html_e('Published', 'client-portal'); ?></option>
+                                    <option value="private" <?php selected($status, 'private'); ?>><?php esc_html_e('Private', 'client-portal'); ?></option>
+                                <?php endif; ?>
+                            </select>
+                            <p class="cp-field-help">
+                                <?php
+                                echo cp_can_publish_directly()
+                                    ? esc_html__('Publishing puts this article on the public site immediately.', 'client-portal')
+                                    : esc_html__('Your account can save drafts. An editor reviews and publishes them.', 'client-portal');
+                                ?>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="cp-details-side">
+                    <div class="cp-side-card" data-cp-hero-image data-hero-source="<?php echo esc_attr($hero_source); ?>">
+                        <div class="cp-side-card-head">
+                            <h3><?php esc_html_e('Hero image', 'client-portal'); ?></h3>
+                            <span class="cp-side-card-hint" tabindex="0" title="<?php esc_attr_e('Used on article cards and category listings.', 'client-portal'); ?>"><i class="bi bi-info-circle" aria-hidden="true"></i><span class="cp-visually-hidden-label"><?php esc_html_e('Used on article cards and category listings.', 'client-portal'); ?></span></span>
+                        </div>
+                        <div class="cp-hero-preview" data-cp-hero-preview<?php if ('' === (string) $hero_image['preview_url']) : ?> hidden<?php endif; ?>>
+                            <?php if ('' !== (string) $hero_image['preview_url']) : ?>
+                                <img src="<?php echo esc_url($hero_image['preview_url']); ?>" alt="">
+                            <?php endif; ?>
+                        </div>
+                        <p class="cp-hero-empty" data-cp-hero-empty<?php if ('' !== (string) $hero_image['preview_url']) : ?> hidden<?php endif; ?>><?php esc_html_e('No hero image selected.', 'client-portal'); ?></p>
+
+                        <div class="cp-segmented" role="group" aria-label="<?php esc_attr_e('Hero image source', 'client-portal'); ?>">
+                            <label><input type="radio" name="hero_image_source" value="media" data-cp-hero-source <?php checked($hero_source, 'media'); ?>> <span><?php esc_html_e('Media', 'client-portal'); ?></span></label>
+                            <label><input type="radio" name="hero_image_source" value="url" data-cp-hero-source <?php checked($hero_source, 'url'); ?>> <span><?php esc_html_e('URL', 'client-portal'); ?></span></label>
+                            <label><input type="radio" name="hero_image_source" value="none" data-cp-hero-source <?php checked($hero_source, 'none'); ?>> <span><?php esc_html_e('None', 'client-portal'); ?></span></label>
+                        </div>
+
+                        <input type="hidden" name="hero_attachment_id" value="<?php echo esc_attr($hero_image['attachment_id']); ?>" data-cp-hero-attachment>
+
+                        <div class="cp-hero-media" data-cp-hero-media<?php if ('media' !== $hero_source) : ?> hidden<?php endif; ?>>
+                            <button type="button" class="btn btn-outline-primary btn-sm cp-hero-select" data-cp-hero-select>
+                                <i class="bi bi-images" aria-hidden="true"></i>
+                                <span data-cp-hero-select-label><?php echo esc_html((int) $hero_image['attachment_id'] > 0 ? __('Replace image', 'client-portal') : __('Select image', 'client-portal')); ?></span>
+                            </button>
+                        </div>
+
+                        <div class="cp-hero-url" data-cp-hero-url-panel<?php if ('url' !== $hero_source) : ?> hidden<?php endif; ?>>
+                            <label class="cp-label" for="cp-hero-image-url"><?php esc_html_e('Image URL', 'client-portal'); ?></label>
+                            <input type="url" class="cp-input" id="cp-hero-image-url" name="hero_image_url" value="<?php echo esc_attr($hero_image['url']); ?>" data-cp-hero-url placeholder="https://">
+                        </div>
+
+                        <button type="button" class="cp-link-button" data-cp-hero-remove<?php if ('none' === $hero_source) : ?> hidden<?php endif; ?>><?php esc_html_e('Remove image', 'client-portal'); ?></button>
+                    </div>
+
+                    <?php if ($can_manage_homepage_feature) : ?>
+                        <div class="cp-side-card">
+                            <input type="hidden" name="homepage_featured_article" value="0">
+                            <label class="cp-feature-toggle" for="cp-homepage-featured-article">
+                                <input type="checkbox" role="switch" aria-checked="<?php echo esc_attr($is_homepage_featured ? 'true' : 'false'); ?>" id="cp-homepage-featured-article" name="homepage_featured_article" value="1" data-cp-homepage-feature <?php checked($is_homepage_featured); ?>>
+                                <span class="cp-feature-toggle-track" aria-hidden="true"><span class="cp-feature-toggle-knob"></span></span>
+                                <span class="cp-feature-toggle-label"><?php esc_html_e('Homepage feature', 'client-portal'); ?></span>
+                            </label>
+                            <p class="cp-feature-help"><?php esc_html_e('Show this article as the main story on the homepage.', 'client-portal'); ?></p>
+                            <?php if ($is_homepage_featured) : ?>
+                                <span class="cp-feature-badge"><?php esc_html_e('Currently featured', 'client-portal'); ?></span>
+                            <?php elseif ('' !== $current_homepage_feature_title) : ?>
+                                <?php /* translators: %s: Current landing-page featured article title. */ ?>
+                                <p class="cp-feature-current"><?php printf(esc_html__('Current: %s', 'client-portal'), esc_html($current_homepage_feature_title)); ?></p>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="cp-side-card cp-author-card" data-cp-author-field>
+                        <h3><?php esc_html_e('Author', 'client-portal'); ?></h3>
+                        <div class="cp-author-row">
+                            <span class="cp-author-avatar" aria-hidden="true">
+                                <?php if ('' !== $author_avatar) : ?>
+                                    <?php echo wp_kses_post($author_avatar); ?>
+                                <?php else : ?>
+                                    <i class="bi bi-person"></i>
+                                <?php endif; ?>
+                            </span>
+                            <div class="cp-author-identity">
+                                <strong data-cp-author-display-text><?php echo esc_html($author_display_name); ?></strong>
+                                <small data-cp-author-help><?php echo esc_html('custom' === $author_mode ? __('Typed author name', 'client-portal') : __('Linked to a WordPress account', 'client-portal')); ?></small>
+                            </div>
+                            <button type="button" class="cp-link-button" data-cp-author-edit <?php disabled(!$can_edit_author); ?> title="<?php echo esc_attr($can_edit_author ? __('Change the article author', 'client-portal') : __('Only editors and administrators may change the author.', 'client-portal')); ?>"><?php esc_html_e('Change', 'client-portal'); ?></button>
+                        </div>
+                        <input type="hidden" name="article_author_mode" value="<?php echo esc_attr($author_mode); ?>" data-cp-author-mode>
+                        <input type="hidden" name="article_author_user_id" value="<?php echo esc_attr($author_user_id); ?>" data-cp-author-user-id>
+                        <input type="hidden" name="article_author_custom" value="<?php echo esc_attr($author_custom); ?>" data-cp-author-custom>
+                        <input type="hidden" data-cp-author-display value="<?php echo esc_attr($author_display_name); ?>">
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <section class="cp-create-panel cp-write-panel" id="cp-create-panel-write" role="tabpanel" aria-labelledby="cp-create-tab-write" tabindex="0" data-cp-panel="write" hidden>
+            <div class="cp-write-head">
+                <h3 class="cp-details-heading"><?php esc_html_e('Write Article', 'client-portal'); ?></h3>
+                <p class="cp-details-subheading"><?php esc_html_e('Compose your article in the document below.', 'client-portal'); ?></p>
+            </div>
+            <p class="cp-editor-alert" data-cp-editor-error role="alert" hidden></p>
+            <div class="cp-doc-workspace">
+                <div class="cp-doc-sheet">
+                    <label class="cp-visually-hidden-label" for="cp-doc-draft"><?php esc_html_e('Article body', 'client-portal'); ?></label>
+                    <textarea class="cp-doc-draft" id="cp-doc-draft" data-cp-doc-draft rows="18" placeholder="<?php esc_attr_e('Start writing your story...', 'client-portal'); ?>"></textarea>
+                </div>
+            </div>
+            <p class="cp-field-error" data-cp-error-for="blocks" hidden><?php esc_html_e('Write the article body before saving.', 'client-portal'); ?></p>
+        </section>
+
+        <div class="cp-create-footer">
+            <span class="cp-create-footer-hint"><?php esc_html_e('Nothing is published until you save with a Published status.', 'client-portal'); ?></span>
+            <a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-articles')); ?>"><?php esc_html_e('Cancel', 'client-portal'); ?></a>
+        </div>
+    </form>
+
+    <?php if ($can_edit_author) : ?>
+        <div class="modal fade cp-modal" id="cp-author-choice-modal" tabindex="-1" aria-labelledby="cp-author-choice-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Article Author', 'client-portal'); ?></p><h2 class="modal-title" id="cp-author-choice-title"><?php esc_html_e('Choose Author Method', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+                <div class="modal-body"><div class="cp-author-choice-grid">
+                    <button type="button" class="cp-author-choice-card" data-cp-author-open-accounts><i class="bi bi-people" aria-hidden="true"></i><strong><?php esc_html_e('Select from Accounts', 'client-portal'); ?></strong><span><?php esc_html_e('Choose an existing author, editor, or administrator account.', 'client-portal'); ?></span></button>
+                    <button type="button" class="cp-author-choice-card" data-cp-author-open-custom><i class="bi bi-input-cursor-text" aria-hidden="true"></i><strong><?php esc_html_e('Type Author', 'client-portal'); ?></strong><span><?php esc_html_e('Enter one or more display names as free text.', 'client-portal'); ?></span></button>
+                </div></div>
+            </div></div>
+        </div>
+        <div class="modal fade cp-modal" id="cp-author-accounts-modal" tabindex="-1" aria-labelledby="cp-author-accounts-title" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
+                <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Account Author', 'client-portal'); ?></p><h2 class="modal-title" id="cp-author-accounts-title"><?php esc_html_e('Select an Account', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+                <div class="modal-body"><div class="table-responsive"><table class="table cp-author-account-table"><thead><tr><th><?php esc_html_e('Name', 'client-portal'); ?></th><th><?php esc_html_e('Role', 'client-portal'); ?></th><th class="text-end"><?php esc_html_e('Action', 'client-portal'); ?></th></tr></thead><tbody>
+                <?php if ($author_accounts) : ?>
+                    <?php foreach ($author_accounts as $author_account) : ?>
+                        <tr><td><strong><?php echo esc_html($author_account['name']); ?></strong></td><td><?php echo esc_html($author_account['role']); ?></td><td class="text-end"><button type="button" class="btn btn-sm btn-outline-primary" data-cp-author-select-account data-author-id="<?php echo esc_attr($author_account['id']); ?>" data-author-name="<?php echo esc_attr($author_account['name']); ?>" data-author-role="<?php echo esc_attr($author_account['role']); ?>"><?php esc_html_e('Select', 'client-portal'); ?></button></td></tr>
+                    <?php endforeach; ?>
+                <?php else : ?>
+                    <tr><td colspan="3" class="cp-empty-state"><?php esc_html_e('No eligible publishing accounts were found.', 'client-portal'); ?></td></tr>
+                <?php endif; ?>
+                </tbody></table></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button></div>
+            </div></div>
+        </div>
+        <div class="modal fade cp-modal" id="cp-author-custom-modal" tabindex="-1" aria-labelledby="cp-author-custom-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Custom Author', 'client-portal'); ?></p><h2 class="modal-title" id="cp-author-custom-title"><?php esc_html_e('Type Author Name', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+                <div class="modal-body">
+                    <label class="cp-label" for="cp-author-custom-input"><?php esc_html_e('Author display name', 'client-portal'); ?></label>
+                    <input type="text" class="cp-input" id="cp-author-custom-input" maxlength="200" value="<?php echo esc_attr($author_custom); ?>" placeholder="<?php esc_attr_e('Example: Alvin Paul Soriano | Liza Asdasd', 'client-portal'); ?>" data-cp-author-custom-input>
+                    <div class="cp-field-error" data-cp-author-custom-error hidden><?php esc_html_e('Enter an author name.', 'client-portal'); ?></div>
+                    <div class="cp-author-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('A typed author is display-only and may not have a WordPress account, profile, or login access.', 'client-portal'); ?></span></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-author-review-custom><?php esc_html_e('Review Author', 'client-portal'); ?></button></div>
+            </div></div>
+        </div>
+        <div class="modal fade cp-modal" id="cp-author-confirm-modal" tabindex="-1" aria-labelledby="cp-author-confirm-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+                <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Confirmation', 'client-portal'); ?></p><h2 class="modal-title" id="cp-author-confirm-title"><?php esc_html_e('Confirm Author Change', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+                <div class="modal-body"><dl class="cp-confirm-summary"><div><dt><?php esc_html_e('Author type', 'client-portal'); ?></dt><dd data-cp-author-confirm-type></dd></div><div><dt><?php esc_html_e('Author name', 'client-portal'); ?></dt><dd data-cp-author-confirm-name></dd></div><div data-cp-author-confirm-role-row><dt><?php esc_html_e('Account role', 'client-portal'); ?></dt><dd data-cp-author-confirm-role></dd></div></dl><div class="cp-author-warning" data-cp-author-confirm-warning hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('This name will appear as the author, but it will not create or link a WordPress account.', 'client-portal'); ?></span></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-author-confirm-apply><i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Confirm Author', 'client-portal'); ?></button></div>
+            </div></div>
+        </div>
+    <?php endif; ?>
+
+    <div class="modal fade cp-modal" id="cp-confirm-article-modal" tabindex="-1" aria-labelledby="cp-confirm-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Final Review', 'client-portal'); ?></p><h2 class="modal-title" id="cp-confirm-title"><?php esc_html_e('Confirm Article Creation', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
+            <div class="modal-body">
+                <div class="cp-author-warning" data-cp-hero-warning hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('This article does not have a hero image. It can still be saved, but article cards will use a placeholder image.', 'client-portal'); ?></span></div>
+                <dl class="cp-confirm-summary">
+                    <div><dt><?php esc_html_e('Title', 'client-portal'); ?></dt><dd data-cp-summary-title></dd></div>
+                    <div><dt><?php esc_html_e('Status', 'client-portal'); ?></dt><dd data-cp-summary-status></dd></div>
+                    <div><dt><?php esc_html_e('Category', 'client-portal'); ?></dt><dd data-cp-summary-category></dd></div>
+                    <div><dt><?php esc_html_e('Author', 'client-portal'); ?></dt><dd data-cp-summary-author></dd></div>
+                    <?php if ($can_manage_homepage_feature) : ?>
+                        <div><dt><?php esc_html_e('Homepage feature', 'client-portal'); ?></dt><dd data-cp-summary-homepage-feature><?php esc_html_e('No', 'client-portal'); ?></dd></div>
+                    <?php endif; ?>
+                    <div><dt><?php esc_html_e('Article body', 'client-portal'); ?></dt><dd data-cp-summary-body></dd></div>
+                </dl>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-confirm-save><i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Confirm and Create', 'client-portal'); ?></button></div>
+        </div></div>
+    </div>
+</div>

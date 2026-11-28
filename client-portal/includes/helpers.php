@@ -1198,7 +1198,16 @@ function cp_enqueue_admin_assets()
         );
     }
 
-    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit'], true)) {
+    if ('cp-article-create' === cp_current_page()) {
+        // Create Article is its own workspace (templates/article-create.php).
+        // It only needs the Media Library: the block builder's TinyMCE-based
+        // editor script is deliberately not loaded on this screen.
+        wp_enqueue_media();
+        wp_enqueue_style('cp-article-create', cp_url('assets/css/article-create.css'), ['cp-style'], cp_asset_version('assets/css/article-create.css'));
+        wp_enqueue_script('cp-article-create', cp_url('assets/js/article-create.js'), ['cp-app', 'media-editor'], cp_asset_version('assets/js/article-create.js'), true);
+    }
+
+    if ('cp-article-edit' === cp_current_page()) {
         wp_enqueue_media();
         wp_enqueue_editor();
         wp_enqueue_style('cp-article-builder', cp_url('assets/css/article-builder.css'), ['cp-style'], cp_asset_version('assets/css/article-builder.css'));
