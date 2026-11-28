@@ -119,8 +119,8 @@ $selected_category = absint($article_data['category']);
 
                     <div class="cp-field">
                         <label class="cp-label" for="cp-builder-title"><?php esc_html_e('Article title', 'client-portal'); ?></label>
-                        <input type="text" class="cp-input cp-input-title" id="cp-builder-title" name="title" value="<?php echo esc_attr($article_data['title']); ?>" placeholder="<?php esc_attr_e('Enter your article headline...', 'client-portal'); ?>" required autocomplete="off">
-                        <p class="cp-field-error" data-cp-error-for="title" hidden><?php esc_html_e('Enter an article title before saving.', 'client-portal'); ?></p>
+                        <input type="text" class="cp-input cp-input-title" id="cp-builder-title" name="title" value="<?php echo esc_attr($article_data['title']); ?>" placeholder="<?php esc_attr_e('Enter your article headline...', 'client-portal'); ?>" required autocomplete="off" aria-describedby="cp-title-error">
+                        <p class="cp-field-error" id="cp-title-error" data-cp-error-for="title" hidden><?php esc_html_e('Enter an article title before saving.', 'client-portal'); ?></p>
                     </div>
 
                     <div class="cp-field">
@@ -192,10 +192,11 @@ $selected_category = absint($article_data['category']);
 
                         <div class="cp-hero-url" data-cp-hero-url-panel<?php if ('url' !== $hero_source) : ?> hidden<?php endif; ?>>
                             <label class="cp-label" for="cp-hero-image-url"><?php esc_html_e('Image URL', 'client-portal'); ?></label>
-                            <input type="url" class="cp-input" id="cp-hero-image-url" name="hero_image_url" value="<?php echo esc_attr($hero_image['url']); ?>" data-cp-hero-url placeholder="https://">
+                            <input type="url" class="cp-input" id="cp-hero-image-url" name="hero_image_url" value="<?php echo esc_attr($hero_image['url']); ?>" data-cp-hero-url placeholder="https://" aria-describedby="cp-hero-error">
                         </div>
 
                         <button type="button" class="cp-link-button" data-cp-hero-remove<?php if ('none' === $hero_source) : ?> hidden<?php endif; ?>><?php esc_html_e('Remove image', 'client-portal'); ?></button>
+                        <p class="cp-field-error" id="cp-hero-error" data-cp-error-for="hero" hidden></p>
                     </div>
 
                     <?php if ($can_manage_homepage_feature) : ?>

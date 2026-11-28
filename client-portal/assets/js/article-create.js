@@ -174,6 +174,7 @@
         function clearFieldErrors() {
             Array.prototype.forEach.call(root.querySelectorAll('.cp-input.is-invalid'), function (input) {
                 input.classList.remove('is-invalid');
+                input.removeAttribute('aria-invalid');
             });
             Array.prototype.forEach.call(root.querySelectorAll('[data-cp-error-for]'), function (message) {
                 message.hidden = true;
@@ -199,9 +200,22 @@
                 }
                 return;
             }
+            if ('hero' === field) {
+                if (!message && target) {
+                    target.textContent = 'Check the hero image selection before saving.';
+                }
+                var urlPanel = heroField ? heroField.querySelector('[data-cp-hero-url]') : null;
+                if (urlPanel && 'url' === heroSource()) {
+                    urlPanel.classList.add('is-invalid');
+                    urlPanel.setAttribute('aria-invalid', 'true');
+                    urlPanel.focus();
+                }
+                return;
+            }
             var input = 'title' === field ? titleInput : root.querySelector('[name="' + field + '"]');
             if (input) {
                 input.classList.add('is-invalid');
+                input.setAttribute('aria-invalid', 'true');
                 input.focus();
             }
         }
@@ -298,6 +312,12 @@
                 }
                 if (event.target.matches('[data-cp-hero-url]')) {
                     setHeroPreview(event.target.value.trim());
+                    event.target.classList.remove('is-invalid');
+                    event.target.removeAttribute('aria-invalid');
+                    var heroError = root.querySelector('[data-cp-error-for="hero"]');
+                    if (heroError) {
+                        heroError.hidden = true;
+                    }
                 }
             });
 
@@ -305,7 +325,7 @@
             if (heroSelect) {
                 heroSelect.addEventListener('click', function () {
                     if (!window.wp || !window.wp.media) {
-                        showFieldError('blocks', 'The Media Library is unavailable on this page. Reload the page and try again.');
+                        showFieldError('hero', 'The Media Library is unavailable on this page. Reload the page and try again.');
                         return;
                     }
                     var frame = window.wp.media({
@@ -564,6 +584,20 @@
                 showTab('details', false);
                 showFieldError('title');
                 return false;
+            }
+            var source = heroSource();
+            if ('media' === source && heroField && Number(heroField.querySelector('[data-cp-hero-attachment]').value || 0) < 1) {
+                showTab('details', false);
+                showFieldError('hero', 'Select a hero image from the Media Library or switch the hero image to None.');
+                return false;
+            }
+            if ('url' === source && heroField) {
+                var heroUrl = heroField.querySelector('[data-cp-hero-url]');
+                if (!heroUrl || !/^https?:\/\/[^\s]+$/i.test(heroUrl.value.trim())) {
+                    showTab('details', false);
+                    showFieldError('hero', 'Enter a full http:// or https:// hero image URL, or switch the hero image to None.');
+                    return false;
+                }
             }
             if (!blocks.length) {
                 showTab('write', false);
