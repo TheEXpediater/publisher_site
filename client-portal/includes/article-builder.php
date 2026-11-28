@@ -60,6 +60,42 @@ function cp_article_editor_font_sizes()
     return [13, 15, 17, 20, 24, 28];
 }
 
+/**
+ * Text colours offered by the document editor toolbar. Stored colours are
+ * also accepted when they match this palette, so no arbitrary value can be
+ * injected through the style attribute.
+ */
+function cp_article_editor_text_colors()
+{
+    return [
+        '#101828' => 'Dark',
+        '#475467' => 'Gray',
+        '#b42318' => 'Red',
+        '#b54708' => 'Orange',
+        '#ca8504' => 'Gold',
+        '#067647' => 'Green',
+        '#175cd3' => 'Blue',
+        '#5925dc' => 'Purple',
+    ];
+}
+
+/**
+ * Highlight colours offered by the document editor toolbar. This list is the
+ * only source of truth for a stored background-color declaration.
+ */
+function cp_article_editor_highlight_colors()
+{
+    return [
+        '#fff3a3' => 'Yellow',
+        '#d1f7c4' => 'Green',
+        '#cce6ff' => 'Blue',
+        '#ffd6e7' => 'Pink',
+        '#ffd8a8' => 'Orange',
+        '#e9d7ff' => 'Purple',
+        '#e4e7ec' => 'Gray',
+    ];
+}
+
 function cp_article_editor_text_alignments()
 {
     return ['left', 'center', 'right', 'justify'];
@@ -127,8 +163,18 @@ function cp_sanitize_inline_style($style)
         }
 
         if ('color' === $property) {
-            if (preg_match('/^#[0-9a-f]{3,8}$/i', $value) || preg_match('/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d{1,3}))?\s*\)$/', $value)) {
+            if (in_array(strtolower($value), array_map('strtolower', array_keys(cp_article_editor_text_colors())), true)) {
+                $declarations[] = 'color: ' . strtolower($value);
+            } elseif (preg_match('/^#[0-9a-f]{3,8}$/i', $value) || preg_match('/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d{1,3}))?\s*\)$/', $value)) {
+                // Older articles may already store a safe colour value.
                 $declarations[] = 'color: ' . $value;
+            }
+            continue;
+        }
+
+        if ('background-color' === $property) {
+            if (in_array(strtolower($value), array_map('strtolower', array_keys(cp_article_editor_highlight_colors())), true)) {
+                $declarations[] = 'background-color: ' . strtolower($value);
             }
             continue;
         }

@@ -13,7 +13,7 @@ import { Editor } from '@tiptap/core';
 import { Node } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
-import { TextStyle, FontFamily, FontSize } from '@tiptap/extension-text-style';
+import { TextStyle, FontFamily, FontSize, Color, BackgroundColor } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 
@@ -99,6 +99,10 @@ export function create(options) {
             TextStyle,
             FontFamily,
             FontSize,
+            // Text colour and highlight, stored as allowlisted inline styles on
+            // the same textStyle mark the font controls already use.
+            Color,
+            BackgroundColor,
             TextAlign.configure({ types: ['heading', 'paragraph'] }),
             Table.configure({ resizable: false, lastColumnResizable: false }),
             TableRow,

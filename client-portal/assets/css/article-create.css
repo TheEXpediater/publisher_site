@@ -102,13 +102,15 @@
 .cp-app .cp-author-identity small { color: #667085; font-size: 11px; }
 .cp-app .cp-author-row .cp-link-button { margin: 0; flex: none; }
 
-/* ---------- Write ---------- */
-.cp-app .cp-write-panel { padding: 24px; border: 1px solid #e4e7ec; border-radius: 16px; background: var(--cp-workspace); }
-.cp-app .cp-write-head { margin-bottom: 16px; }
-.cp-app .cp-write-head .cp-details-subheading { margin-bottom: 0; }
+/* ---------- Write ----------
+   The toolbar is the first element of the writing workspace and spans its
+   full width, like a document editor. The page itself stays centred and
+   narrower underneath. */
+.cp-app .cp-write-panel { position: relative; padding: 0; border: 1px solid #e4e7ec; border-radius: 16px; background: var(--cp-workspace); overflow: hidden; }
+.cp-app .cp-write-panel > .cp-editor-alert { margin: 14px 16px 0; }
 .cp-app .cp-editor-alert { margin: 0 0 14px; padding: 12px 14px; border: 1px solid #fecdca; border-radius: 10px; color: #b42318; background: #fef3f2; font-size: 13px; line-height: 1.5; }
-.cp-app .cp-doc-workspace { display: flex; justify-content: center; }
-.cp-app .cp-doc-sheet { width: 100%; max-width: 840px; min-height: 560px; padding: 56px 64px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(16,24,40,.07); }
+.cp-app .cp-doc-workspace { padding: 30px 28px 40px; background: var(--cp-workspace); }
+.cp-app .cp-doc-sheet { width: 100%; max-width: 840px; min-height: 560px; margin: 0 auto; padding: 56px 64px; border: 1px solid #e4e7ec; border-radius: 6px; background: #fff; box-shadow: 0 10px 30px rgba(16,24,40,.08); }
 .cp-app .cp-doc-editor { min-height: 460px; }
 .cp-app .cp-doc-editor:empty { display: none; }
 .cp-app .cp-doc-draft { width: 100%; min-height: 460px; padding: 0; border: 0; color: #1d2939; background: transparent; font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.75; resize: vertical; }
@@ -138,7 +140,7 @@
 .cp-app .cp-create-article .cp-author-account-table td { vertical-align: middle; }
 
 /* ---------- Toolbar + Tiptap document (added in Phase 3) ---------- */
-.cp-app .cp-editor-toolbar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; max-width: 840px; margin: 0 auto 14px; padding: 8px 10px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px rgba(16,24,40,.06); }
+.cp-app .cp-editor-toolbar { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; width: 100%; box-sizing: border-box; margin: 0; padding: 7px 14px; border: 0; border-bottom: 1px solid #e4e7ec; border-radius: 0; background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.05); }
 .cp-app .cp-toolbar-group { display: flex; align-items: center; gap: 4px; }
 .cp-app .cp-toolbar-separator { width: 1px; align-self: stretch; margin: 2px 4px; background: #eaecf0; }
 .cp-app .cp-toolbar-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 32px; height: 32px; padding: 0 7px; border: 1px solid transparent; border-radius: 8px; color: #475467; background: transparent; font-size: 13px; font-weight: 650; cursor: pointer; transition: color .14s, background .14s, border-color .14s; }
@@ -153,7 +155,26 @@
 .cp-app .cp-toolbar-select { height: 32px; padding: 0 26px 0 9px; border: 1px solid #e4e7ec; border-radius: 8px; color: #344054; background-color: #fff; font-size: 12px; font-weight: 650; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23667085'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 14px 14px; cursor: pointer; }
 .cp-app .cp-toolbar-select:focus-visible { outline: 2px solid var(--cp-primary); outline-offset: 1px; }
 .cp-app .cp-toolbar-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-.cp-app .cp-toolbar-select-font { max-width: 132px; }
+.cp-app .cp-toolbar-select-font { max-width: 148px; }
+.cp-app .cp-toolbar-block { max-width: 124px; }
+.cp-app .cp-toolbar-size-group { gap: 2px; }
+.cp-app .cp-size-step { min-width: 26px; padding: 0 4px; }
+.cp-app .cp-size-step i { font-size: 13px !important; }
+.cp-app .cp-toolbar-size-input { width: 40px; height: 32px; padding: 0 4px; border: 1px solid #e4e7ec; border-radius: 8px; color: #344054; background: #fff; font-family: inherit; font-size: 12px; font-weight: 700; text-align: center; }
+.cp-app .cp-toolbar-size-input:focus { outline: 2px solid var(--cp-primary); outline-offset: 1px; border-color: var(--cp-primary); }
+.cp-app .cp-toolbar-popover-wrap { position: relative; display: inline-flex; }
+.cp-app .cp-color-glyph { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; font-weight: 800; line-height: 1; }
+.cp-app .cp-color-bar { width: 16px; height: 3px; border-radius: 2px; background: #101828; box-shadow: inset 0 0 0 1px rgba(16,24,40,.12); }
+.cp-app .cp-highlight-glyph { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 15px; line-height: 1; }
+.cp-app .cp-highlight-bar { width: 16px; height: 3px; border-radius: 2px; background: #fff3a3; box-shadow: inset 0 0 0 1px rgba(16,24,40,.14); }
+.cp-app .cp-toolbar-popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 25; width: 206px; padding: 10px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 16px 36px rgba(16,24,40,.16); }
+.cp-app .cp-popover-title { margin: 0 0 8px; color: #475467; font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.cp-app .cp-palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cp-app .cp-palette-swatch { width: 100%; height: 26px; padding: 0; border: 1px solid rgba(16,24,40,.14); border-radius: 6px; background: #fff; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.cp-app .cp-palette-swatch:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(16,24,40,.18); }
+.cp-app .cp-palette-swatch.is-active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cp-primary); }
+.cp-app .cp-palette-swatch:focus-visible { outline: 2px solid var(--cp-primary); outline-offset: 2px; }
+.cp-app .cp-palette-reset { display: grid; place-items: center; color: #475467; background: #f9fafb; }
 .cp-app .cp-insert-group { position: relative; }
 .cp-app .cp-insert-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: 286px; padding: 6px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px rgba(16,24,40,.16); }
 .cp-app .cp-insert-menu-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px; color: #344054; background: transparent; text-align: left; cursor: pointer; }
@@ -169,8 +190,10 @@
 .cp-app .cp-insert-menu-danger { grid-column: 1 / -1; color: #b42318; border-color: #fecdca; }
 .cp-app .cp-insert-menu-danger:hover, .cp-app .cp-insert-menu-danger:focus-visible { color: #b42318; border-color: #fda29b; background: #fef3f2; }
 
-/* The editable region is the sheet itself so the document reads as paper. */
-.cp-app .cp-doc-sheet .tiptap { outline: none; }
+/* The editable region is the sheet itself so the document reads as paper.
+   The base size matches DEFAULT_FONT_SIZE in article-create.js so the numeric
+   size control shows the size the author is actually typing in. */
+.cp-app .cp-doc-sheet .tiptap { font-size: 17px; line-height: 1.75; outline: none; }
 .cp-app .cp-doc-sheet .tiptap p { margin: 0 0 1.05em; }
 .cp-app .cp-doc-sheet .tiptap p:last-child { margin-bottom: 0; }
 .cp-app .cp-doc-sheet .tiptap h1,
@@ -214,12 +237,14 @@
 .cp-app .cp-doc-draft-fallback { width: 100%; min-height: 460px; padding: 0; border: 0; color: #1d2939; background: transparent; font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.75; resize: vertical; }
 .cp-app .cp-doc-draft-fallback:focus { outline: none; }
 
-/* ---------- Inline insert dialog (link / video) ---------- */
-.cp-app .cp-insert-dialog { width: min(420px, calc(100vw - 32px)); margin-top: 10px; padding: 16px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(16,24,40,.14); }
-.cp-app .cp-insert-dialog h4 { margin: 0 0 12px; color: var(--cp-ink); font-size: 14px; font-weight: 750; }
-.cp-app .cp-insert-dialog .cp-field { margin-bottom: 12px; }
-.cp-app .cp-insert-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-.cp-app .cp-insert-dialog .cp-field-error { margin-top: 6px; }
+/* ---------- Floating link / video popovers ----------
+   These are positioned by JavaScript over the document and never take part
+   in the page layout, so opening one cannot push the article down. */
+.cp-app .cp-floating-popover { position: fixed; z-index: 1080; width: min(320px, calc(100vw - 24px)); padding: 12px 14px 14px; border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px rgba(16,24,40,.2); }
+.cp-app .cp-floating-popover .cp-popover-input { padding: 8px 10px; font-size: 13px; }
+.cp-app .cp-floating-popover .cp-field-error { margin: 6px 0 0; }
+.cp-app .cp-popover-help { margin: 6px 0 0; color: #667085; font-size: 11px; line-height: 1.45; }
+.cp-app .cp-popover-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
@@ -240,15 +265,18 @@
     .cp-app .cp-details-main { padding: 20px; }
     .cp-app .cp-details-side { grid-template-columns: minmax(0, 1fr); }
     .cp-app .cp-field-row { grid-template-columns: minmax(0, 1fr); }
-    .cp-app .cp-write-panel { padding: 14px; }
-    .cp-app .cp-doc-sheet { padding: 26px 20px; border-radius: 10px; }
+    .cp-app .cp-doc-workspace { padding: 16px 12px 26px; }
+    .cp-app .cp-doc-sheet { padding: 26px 20px; border-radius: 6px; }
     .cp-app .cp-doc-sheet .tiptap, .cp-app .cp-doc-draft, .cp-app .cp-doc-draft-fallback { font-size: 17px; }
     .cp-app .cp-create-footer { flex-wrap: wrap; justify-content: stretch; }
     .cp-app .cp-create-footer-hint { width: 100%; margin: 0 0 4px; }
     .cp-app .cp-create-footer .btn { flex: 1; }
     .cp-app .cp-create-article .cp-confirm-summary > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
     .cp-app .cp-create-article .cp-author-choice-grid { grid-template-columns: minmax(0, 1fr); }
-    .cp-app .cp-editor-toolbar { flex-wrap: wrap; gap: 5px; }
-    .cp-app .cp-toolbar-select-font { max-width: 110px; }
+    .cp-app .cp-editor-toolbar { flex-wrap: wrap; gap: 3px; padding: 6px 10px; }
+    .cp-app .cp-toolbar-select-font { max-width: 116px; }
+    .cp-app .cp-toolbar-block { max-width: 104px; }
+    .cp-app .cp-toolbar-button { min-width: 30px; height: 30px; padding: 0 5px; }
+    .cp-app .cp-toolbar-size-input { width: 36px; height: 30px; }
     .cp-app .cp-insert-menu { right: auto; left: 0; width: min(286px, calc(100vw - 60px)); }
 }

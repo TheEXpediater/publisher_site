@@ -87,6 +87,8 @@ $form_action = $is_edit_mode
 $workspace_title = $is_edit_mode ? __('Edit Article', 'client-portal') : __('Create Article', 'client-portal');
 $initial_save_label = $is_edit_mode ? __('Save Changes', 'client-portal') : (cp_can_publish_directly() ? __('Save Article', 'client-portal') : __('Save Draft', 'client-portal'));
 $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_editor_font_families() : [];
+$text_color_choices = function_exists('cp_article_editor_text_colors') ? cp_article_editor_text_colors() : [];
+$highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_article_editor_highlight_colors() : [];
 ?>
 <?php cp_render_admin_notice($notice); ?>
 <div class="cp-create-article" data-cp-create-root data-cp-mode="<?php echo esc_attr($editor_mode); ?>" data-cp-article-id="<?php echo esc_attr($editor_article_id); ?>" data-cp-article-modified="<?php echo esc_attr($editor_article_modified); ?>">
@@ -259,10 +261,6 @@ $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_
         </section>
 
         <section class="cp-create-panel cp-write-panel" id="cp-create-panel-write" role="tabpanel" aria-labelledby="cp-create-tab-write" tabindex="0" data-cp-panel="write" hidden>
-            <div class="cp-write-head">
-                <h3 class="cp-details-heading"><?php esc_html_e('Write Article', 'client-portal'); ?></h3>
-                <p class="cp-details-subheading"><?php esc_html_e('Compose your article in the document below.', 'client-portal'); ?></p>
-            </div>
             <p class="cp-editor-alert" data-cp-editor-error role="alert" hidden></p>
             <p class="cp-editor-alert" data-cp-editor-fallback role="alert" hidden><?php esc_html_e('The visual editor could not start in this browser. Your text can still be written and saved in the plain-text area below.', 'client-portal'); ?></p>
             <div class="cp-editor-alert" data-cp-restore-banner role="status" hidden>
@@ -273,8 +271,8 @@ $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_
             <div class="cp-editor-toolbar" data-cp-toolbar role="toolbar" aria-label="<?php esc_attr_e('Article formatting', 'client-portal'); ?>" aria-controls="cp-doc-editor" hidden>
                 <div class="cp-toolbar-group">
                     <label class="cp-toolbar-label" for="cp-toolbar-block"><?php esc_html_e('Text style', 'client-portal'); ?></label>
-                    <select class="cp-toolbar-select" id="cp-toolbar-block" data-cp-cmd="block" data-cp-tooltip="<?php esc_attr_e('Text style', 'client-portal'); ?>">
-                        <option value="paragraph"><?php esc_html_e('Paragraph', 'client-portal'); ?></option>
+                    <select class="cp-toolbar-select cp-toolbar-block" id="cp-toolbar-block" data-cp-cmd="block" data-cp-tooltip="<?php esc_attr_e('Text style', 'client-portal'); ?>">
+                        <option value="paragraph"><?php esc_html_e('Normal text', 'client-portal'); ?></option>
                         <?php for ($heading_level = 1; $heading_level <= 6; $heading_level++) : ?>
                             <?php /* translators: %d: heading level. */ ?>
                             <option value="<?php echo esc_attr($heading_level); ?>"><?php printf(esc_html__('Heading %d', 'client-portal'), absint($heading_level)); ?></option>
@@ -291,23 +289,47 @@ $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="cp-toolbar-group">
+                <div class="cp-toolbar-group cp-toolbar-size-group">
                     <label class="cp-toolbar-label" for="cp-toolbar-size"><?php esc_html_e('Font size', 'client-portal'); ?></label>
-                    <select class="cp-toolbar-select" id="cp-toolbar-size" data-cp-size-select data-cp-tooltip="<?php esc_attr_e('Font size', 'client-portal'); ?>">
-                        <option value=""><?php esc_html_e('Default', 'client-portal'); ?></option>
-                        <option value="13px"><?php esc_html_e('Small', 'client-portal'); ?></option>
-                        <option value="15px"><?php esc_html_e('Compact', 'client-portal'); ?></option>
-                        <option value="17px"><?php esc_html_e('Normal', 'client-portal'); ?></option>
-                        <option value="20px"><?php esc_html_e('Large', 'client-portal'); ?></option>
-                        <option value="24px"><?php esc_html_e('Extra large', 'client-portal'); ?></option>
-                        <option value="28px"><?php esc_html_e('Display', 'client-portal'); ?></option>
-                    </select>
+                    <button type="button" class="cp-toolbar-button cp-size-step" data-cp-size-step="-1" aria-label="<?php esc_attr_e('Decrease font size', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Decrease font size', 'client-portal'); ?>"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    <input type="text" class="cp-toolbar-size-input" id="cp-toolbar-size" data-cp-size-input value="17" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="<?php esc_attr_e('Font size in pixels', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Font size', 'client-portal'); ?>">
+                    <button type="button" class="cp-toolbar-button cp-size-step" data-cp-size-step="1" aria-label="<?php esc_attr_e('Increase font size', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Increase font size', 'client-portal'); ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
                 <div class="cp-toolbar-group">
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="bold" aria-label="<?php esc_attr_e('Bold', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Bold', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="italic" aria-label="<?php esc_attr_e('Italic', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Italic', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
                     <button type="button" class="cp-toolbar-button" data-cp-cmd="underline" aria-label="<?php esc_attr_e('Underline', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Underline', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-underline" aria-hidden="true"></i></button>
+                </div>
+                <div class="cp-toolbar-group">
+                    <div class="cp-toolbar-popover-wrap">
+                        <button type="button" class="cp-toolbar-button cp-color-button" data-cp-color-button aria-haspopup="true" aria-expanded="false" aria-controls="cp-color-palette" aria-label="<?php esc_attr_e('Text color', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Text color', 'client-portal'); ?>">
+                            <span class="cp-color-glyph" aria-hidden="true">A<span class="cp-color-bar" data-cp-color-swatch></span></span>
+                        </button>
+                        <div class="cp-toolbar-popover cp-palette-popover" id="cp-color-palette" data-cp-color-palette role="group" aria-label="<?php esc_attr_e('Text color', 'client-portal'); ?>" hidden>
+                            <p class="cp-popover-title"><?php esc_html_e('Text color', 'client-portal'); ?></p>
+                            <div class="cp-palette-grid">
+                                <?php foreach ($text_color_choices as $color_value => $color_label) : ?>
+                                    <button type="button" class="cp-palette-swatch" data-cp-color="<?php echo esc_attr($color_value); ?>" style="background: <?php echo esc_attr($color_value); ?>;" title="<?php echo esc_attr($color_label); ?>" aria-label="<?php echo esc_attr($color_label); ?>" aria-pressed="false"></button>
+                                <?php endforeach; ?>
+                                <button type="button" class="cp-palette-swatch cp-palette-reset" data-cp-color="" title="<?php esc_attr_e('Reset to default', 'client-portal'); ?>" aria-label="<?php esc_attr_e('Reset to default text color', 'client-portal'); ?>"><i class="bi bi-slash-circle" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cp-toolbar-popover-wrap">
+                        <button type="button" class="cp-toolbar-button cp-highlight-button" data-cp-highlight-button aria-haspopup="true" aria-expanded="false" aria-controls="cp-highlight-palette" aria-label="<?php esc_attr_e('Highlight color', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Highlight color', 'client-portal'); ?>">
+                            <span class="cp-highlight-glyph" aria-hidden="true"><i class="bi bi-highlighter"></i><span class="cp-highlight-bar" data-cp-highlight-swatch></span></span>
+                        </button>
+                        <div class="cp-toolbar-popover cp-palette-popover" id="cp-highlight-palette" data-cp-highlight-palette role="group" aria-label="<?php esc_attr_e('Highlight color', 'client-portal'); ?>" hidden>
+                            <p class="cp-popover-title"><?php esc_html_e('Highlight', 'client-portal'); ?></p>
+                            <div class="cp-palette-grid">
+                                <?php foreach ($highlight_choices as $highlight_value => $highlight_label) : ?>
+                                    <button type="button" class="cp-palette-swatch" data-cp-highlight="<?php echo esc_attr($highlight_value); ?>" style="background: <?php echo esc_attr($highlight_value); ?>;" title="<?php echo esc_attr($highlight_label); ?>" aria-label="<?php echo esc_attr($highlight_label); ?>" aria-pressed="false"></button>
+                                <?php endforeach; ?>
+                                <button type="button" class="cp-palette-swatch cp-palette-reset" data-cp-highlight="" title="<?php esc_attr_e('Remove highlight', 'client-portal'); ?>" aria-label="<?php esc_attr_e('Remove highlight', 'client-portal'); ?>"><i class="bi bi-slash-circle" aria-hidden="true"></i></button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="cp-toolbar-separator" role="presentation"></div>
                 <div class="cp-toolbar-group" role="group" aria-label="<?php esc_attr_e('Text alignment', 'client-portal'); ?>">
@@ -367,29 +389,25 @@ $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_
                 </div>
             </div>
 
-            <div class="cp-insert-dialog" data-cp-link-dialog role="dialog" aria-labelledby="cp-link-dialog-title" hidden>
-                <h4 id="cp-link-dialog-title"><?php esc_html_e('Add link', 'client-portal'); ?></h4>
-                <div class="cp-field">
-                    <label class="cp-label" for="cp-link-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>
-                    <input type="text" class="cp-input" id="cp-link-url" data-cp-link-url placeholder="https://example.com" autocomplete="off">
-                    <p class="cp-field-help"><?php esc_html_e('Paste a full web address, an email (mailto:) or a site path starting with /.', 'client-portal'); ?></p>
-                    <p class="cp-field-error" data-cp-link-error hidden><?php esc_html_e('Enter a valid web address, email link or site path.', 'client-portal'); ?></p>
-                </div>
-                <div class="cp-insert-dialog-actions">
+            <div class="cp-floating-popover" data-cp-link-dialog role="dialog" aria-labelledby="cp-link-dialog-title" hidden>
+                <h4 id="cp-link-dialog-title" class="cp-popover-title"><?php esc_html_e('Link', 'client-portal'); ?></h4>
+                <label class="cp-visually-hidden-label" for="cp-link-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>
+                <input type="text" class="cp-input cp-popover-input" id="cp-link-url" data-cp-link-url placeholder="<?php esc_attr_e('Paste a link', 'client-portal'); ?>" autocomplete="off" aria-describedby="cp-link-help">
+                <p class="cp-field-error" data-cp-link-error hidden><?php esc_html_e('Enter a valid web address, email link or site path.', 'client-portal'); ?></p>
+                <p class="cp-popover-help" id="cp-link-help"><?php esc_html_e('Press Enter to apply. Use a full web address, an email (mailto:) or a path starting with /.', 'client-portal'); ?></p>
+                <div class="cp-popover-actions">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-link-cancel><?php esc_html_e('Cancel', 'client-portal'); ?></button>
-                    <button type="button" class="btn btn-primary btn-sm" data-cp-link-apply><?php esc_html_e('Apply link', 'client-portal'); ?></button>
+                    <button type="button" class="btn btn-primary btn-sm" data-cp-link-apply><?php esc_html_e('Apply', 'client-portal'); ?></button>
                 </div>
             </div>
 
-            <div class="cp-insert-dialog" data-cp-video-dialog role="dialog" aria-labelledby="cp-video-dialog-title" hidden>
-                <h4 id="cp-video-dialog-title"><?php esc_html_e('Insert video', 'client-portal'); ?></h4>
-                <div class="cp-field">
-                    <label class="cp-label" for="cp-video-url"><?php esc_html_e('Video URL', 'client-portal'); ?></label>
-                    <input type="text" class="cp-input" id="cp-video-url" data-cp-video-url placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
-                    <p class="cp-field-help"><?php esc_html_e('Paste a YouTube, Vimeo or direct video URL.', 'client-portal'); ?></p>
-                    <p class="cp-field-error" data-cp-video-error hidden><?php esc_html_e('Enter a valid video URL.', 'client-portal'); ?></p>
-                </div>
-                <div class="cp-insert-dialog-actions">
+            <div class="cp-floating-popover" data-cp-video-dialog role="dialog" aria-labelledby="cp-video-dialog-title" hidden>
+                <h4 id="cp-video-dialog-title" class="cp-popover-title"><?php esc_html_e('Insert video', 'client-portal'); ?></h4>
+                <label class="cp-visually-hidden-label" for="cp-video-url"><?php esc_html_e('Video URL', 'client-portal'); ?></label>
+                <input type="text" class="cp-input cp-popover-input" id="cp-video-url" data-cp-video-url placeholder="<?php esc_attr_e('Paste a video link', 'client-portal'); ?>" autocomplete="off" aria-describedby="cp-video-help">
+                <p class="cp-field-error" data-cp-video-error hidden><?php esc_html_e('Enter a valid video URL.', 'client-portal'); ?></p>
+                <p class="cp-popover-help" id="cp-video-help"><?php esc_html_e('Press Enter to insert. YouTube, Vimeo or direct video URLs are supported.', 'client-portal'); ?></p>
+                <div class="cp-popover-actions">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-video-cancel><?php esc_html_e('Cancel', 'client-portal'); ?></button>
                     <button type="button" class="btn btn-primary btn-sm" data-cp-video-apply><?php esc_html_e('Insert video', 'client-portal'); ?></button>
                 </div>

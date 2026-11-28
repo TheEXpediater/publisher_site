@@ -561,7 +561,16 @@
         var toolbarButtons = Array.prototype.slice.call(root.querySelectorAll('[data-cp-toolbar] button[data-cp-cmd]'));
         var blockSelect = root.querySelector('#cp-toolbar-block');
         var fontSelect = root.querySelector('[data-cp-font-select]');
-        var sizeSelect = root.querySelector('[data-cp-size-select]');
+        var sizeInput = root.querySelector('[data-cp-size-input]');
+        var sizeStepButtons = Array.prototype.slice.call(root.querySelectorAll('[data-cp-size-step]'));
+        var colorButton = root.querySelector('[data-cp-color-button]');
+        var colorPalette = root.querySelector('[data-cp-color-palette]');
+        var colorSwatch = root.querySelector('[data-cp-color-swatch]');
+        var highlightButton = root.querySelector('[data-cp-highlight-button]');
+        var highlightPalette = root.querySelector('[data-cp-highlight-palette]');
+        var highlightSwatch = root.querySelector('[data-cp-highlight-swatch]');
+        var linkToggleButton = root.querySelector('[data-cp-toolbar] [data-cp-cmd="link"]');
+        var videoToggleButton = root.querySelector('[data-cp-toolbar] [data-cp-cmd="video"]');
         var insertToggle = root.querySelector('[data-cp-insert-toggle]');
         var insertMenu = root.querySelector('[data-cp-insert-menu]');
         var tableTools = root.querySelector('[data-cp-table-tools]');
@@ -571,6 +580,11 @@
         var videoDialog = root.querySelector('[data-cp-video-dialog]');
         var videoInput = root.querySelector('[data-cp-video-url]');
         var videoError = root.querySelector('[data-cp-video-error]');
+
+        var DEFAULT_FONT_SIZE = 17;
+        var MIN_FONT_SIZE = 8;
+        var MAX_FONT_SIZE = 72;
+        var DEFAULT_TEXT_COLOR = '#101828';
 
         function seedFallbackFromInitialContent() {
             if (!draftInput || '' !== draftInput.value.trim()) {
@@ -670,20 +684,142 @@
                 fontSelect.value = fontMatches ? fontValue : '';
             }
 
-            if (sizeSelect) {
-                var sizeValue = '';
-                var sizeAttributes = editor.getAttributes('textStyle');
-                if (sizeAttributes.fontSize) {
-                    sizeValue = String(sizeAttributes.fontSize);
-                }
-                var sizeMatches = Array.prototype.some.call(sizeSelect.options, function (option) {
-                    return option.value === sizeValue;
+            if (sizeInput && document.activeElement !== sizeInput) {
+                sizeInput.value = String(currentFontSize());
+            }
+
+            var textStyleAttributes = editor.getAttributes('textStyle');
+            var textColor = textStyleAttributes.color ? String(textStyleAttributes.color) : '';
+            var highlightColor = textStyleAttributes.backgroundColor ? String(textStyleAttributes.backgroundColor) : '';
+
+            if (colorSwatch) {
+                colorSwatch.style.background = textColor || DEFAULT_TEXT_COLOR;
+            }
+            if (colorButton) {
+                colorButton.classList.toggle('is-active', !!textColor);
+                colorButton.setAttribute('aria-pressed', textColor ? 'true' : 'false');
+            }
+            if (colorPalette) {
+                Array.prototype.forEach.call(colorPalette.querySelectorAll('[data-cp-color]'), function (swatch) {
+                    var selected = !!textColor && swatch.getAttribute('data-cp-color').toLowerCase() === textColor.toLowerCase();
+                    swatch.classList.toggle('is-active', selected);
+                    swatch.setAttribute('aria-pressed', selected ? 'true' : 'false');
                 });
-                sizeSelect.value = sizeMatches ? sizeValue : '';
+            }
+
+            if (highlightSwatch) {
+                highlightSwatch.style.background = highlightColor || 'transparent';
+            }
+            if (highlightButton) {
+                highlightButton.classList.toggle('is-active', !!highlightColor);
+                highlightButton.setAttribute('aria-pressed', highlightColor ? 'true' : 'false');
+            }
+            if (highlightPalette) {
+                Array.prototype.forEach.call(highlightPalette.querySelectorAll('[data-cp-highlight]'), function (swatch) {
+                    var selected = !!highlightColor && swatch.getAttribute('data-cp-highlight').toLowerCase() === highlightColor.toLowerCase();
+                    swatch.classList.toggle('is-active', selected);
+                    swatch.setAttribute('aria-pressed', selected ? 'true' : 'false');
+                });
             }
 
             if (tableTools) {
                 tableTools.hidden = !editor.isActive('table');
+            }
+        }
+
+        function currentFontSize() {
+            if (!editor) {
+                return DEFAULT_FONT_SIZE;
+            }
+            var attributes = editor.getAttributes('textStyle');
+            var match = attributes.fontSize ? String(attributes.fontSize).match(/^(\d+(?:\.\d+)?)(?:px)?$/i) : null;
+            if (match) {
+                var parsed = Math.round(parseFloat(match[1]));
+                if (isFinite(parsed) && parsed >= MIN_FONT_SIZE && parsed <= MAX_FONT_SIZE) {
+                    return parsed;
+                }
+            }
+            return DEFAULT_FONT_SIZE;
+        }
+
+        /*
+         * The link and video inputs float over the document instead of taking
+         * part in the layout, so opening them never moves the page being
+         * written. They are anchored to the current selection (or the toolbar
+         * button when the cursor is not visible) and clamped to the viewport.
+         */
+        function selectionAnchorRect() {
+            var selection = window.getSelection ? window.getSelection() : null;
+            if (!selection || !selection.rangeCount || !editorMount || !selection.anchorNode) {
+                return null;
+            }
+            if (!editorMount.contains(selection.anchorNode) && !editorMount.contains(selection.focusNode)) {
+                return null;
+            }
+            var rect = selection.getRangeAt(0).getBoundingClientRect();
+            return (rect && (rect.width || rect.height)) ? rect : null;
+        }
+
+        function toolbarButtonRect(button) {
+            return button ? button.getBoundingClientRect() : null;
+        }
+
+        function popoverAnchor(command) {
+            return selectionAnchorRect()
+                || toolbarButtonRect('link' === command ? linkToggleButton : videoToggleButton);
+        }
+
+        function placePopover(popover, anchor) {
+            if (!popover) {
+                return;
+            }
+            var margin = 8;
+            var gap = 8;
+            popover.style.visibility = 'hidden';
+            popover.hidden = false;
+            var width = popover.offsetWidth;
+            var height = popover.offsetHeight;
+            var viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+            var viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+            var left = anchor ? (anchor.left + Math.min(anchor.width, 320) / 2) - width / 2 : (viewportWidth - width) / 2;
+            var top = anchor ? anchor.bottom + gap : viewportHeight / 3;
+
+            left = Math.max(margin, Math.min(left, viewportWidth - width - margin));
+            if (top + height > viewportHeight - margin) {
+                // No room underneath: flip above the anchor, then clamp.
+                top = anchor ? anchor.top - height - gap : viewportHeight - height - margin;
+                top = Math.max(margin, Math.min(top, viewportHeight - height - margin));
+            }
+
+            popover.style.left = Math.round(left) + 'px';
+            popover.style.top = Math.round(top) + 'px';
+            popover.style.visibility = '';
+        }
+
+        function repositionOpenPopovers() {
+            if (linkDialog && !linkDialog.hidden) {
+                placePopover(linkDialog, popoverAnchor('link'));
+            }
+            if (videoDialog && !videoDialog.hidden) {
+                placePopover(videoDialog, popoverAnchor('video'));
+            }
+        }
+
+        function closePalettes(returnFocus) {
+            if (colorPalette && !colorPalette.hidden) {
+                colorPalette.hidden = true;
+                if (colorButton) {
+                    colorButton.setAttribute('aria-expanded', 'false');
+                }
+            }
+            if (highlightPalette && !highlightPalette.hidden) {
+                highlightPalette.hidden = true;
+                if (highlightButton) {
+                    highlightButton.setAttribute('aria-expanded', 'false');
+                }
+            }
+            if (returnFocus && editor) {
+                editor.commands.focus();
             }
         }
 
@@ -743,6 +879,10 @@
             if (!editor || !videoDialog) {
                 return;
             }
+            closePalettes(false);
+            // The video popover belongs to its toolbar button, so it opens
+            // there even when the cursor sits somewhere else in the document.
+            var anchor = toolbarButtonRect(videoToggleButton) || popoverAnchor('video');
             videoDialog.hidden = false;
             if (videoError) {
                 videoError.hidden = true;
@@ -750,6 +890,9 @@
             if (videoInput) {
                 videoInput.value = '';
                 videoInput.classList.remove('is-invalid');
+            }
+            placePopover(videoDialog, anchor);
+            if (videoInput) {
                 videoInput.focus();
             }
         }
@@ -779,6 +922,8 @@
             if (!editor || !linkDialog) {
                 return;
             }
+            closePalettes(false);
+            var anchor = popoverAnchor('link');
             linkDialog.hidden = false;
             if (linkError) {
                 linkError.hidden = true;
@@ -786,6 +931,9 @@
             if (linkInput) {
                 linkInput.value = (editor.getAttributes('link').href || '');
                 linkInput.classList.remove('is-invalid');
+            }
+            placePopover(linkDialog, anchor);
+            if (linkInput) {
                 linkInput.focus();
                 linkInput.select();
             }
@@ -931,13 +1079,63 @@
             if (!editor) {
                 return;
             }
-            if (!value) {
-                focusWithPendingRange().unsetFontSize().run();
-            } else {
-                focusWithPendingRange().setFontSize(value).run();
+            var size = Math.round(Number(value));
+            if (!isFinite(size)) {
+                refreshToolbar();
+                return;
             }
+            size = Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size));
+            focusWithPendingRange().setFontSize(size + 'px').run();
             refreshToolbar();
             markDirty();
+        }
+
+        function stepFontSize(delta) {
+            var base = parseInt(sizeInput ? sizeInput.value : '', 10);
+            if (!isFinite(base)) {
+                base = currentFontSize();
+            }
+            applyFontSize(base + delta);
+        }
+
+        function applyTextColor(value) {
+            if (!editor) {
+                return;
+            }
+            var chain = focusWithPendingRange();
+            if (value) {
+                chain.setColor(value).run();
+            } else {
+                chain.unsetColor().run();
+            }
+            closePalettes(false);
+            refreshToolbar();
+            markDirty();
+        }
+
+        function applyHighlight(value) {
+            if (!editor) {
+                return;
+            }
+            var chain = focusWithPendingRange();
+            if (value) {
+                chain.setBackgroundColor(value).run();
+            } else {
+                chain.unsetBackgroundColor().run();
+            }
+            closePalettes(false);
+            refreshToolbar();
+            markDirty();
+        }
+
+        function togglePalette(palette, button) {
+            if (!palette || !button) {
+                return;
+            }
+            var willOpen = palette.hidden;
+            closePalettes(false);
+            palette.hidden = !willOpen;
+            button.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         }
 
         function bindToolbar() {
@@ -1039,13 +1237,59 @@
                 });
             }
 
-            if (sizeSelect) {
-                sizeSelect.addEventListener('mousedown', rememberToolbarRange);
-                sizeSelect.addEventListener('focus', rememberToolbarRange);
-                sizeSelect.addEventListener('change', function () {
-                    applyFontSize(sizeSelect.value);
+            if (sizeInput) {
+                sizeInput.addEventListener('mousedown', rememberToolbarRange);
+                sizeInput.addEventListener('focus', rememberToolbarRange);
+                sizeInput.addEventListener('input', function () {
+                    // Keep the field numeric without fighting the author's typing.
+                    var cleaned = sizeInput.value.replace(/[^\d]/g, '');
+                    if (cleaned !== sizeInput.value) {
+                        sizeInput.value = cleaned;
+                    }
+                });
+                sizeInput.addEventListener('keydown', function (event) {
+                    if ('Enter' === event.key) {
+                        event.preventDefault();
+                        sizeInput.blur();
+                    }
+                });
+                sizeInput.addEventListener('change', function () {
+                    applyFontSize(sizeInput.value);
                 });
             }
+
+            sizeStepButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    stepFontSize(Number(button.getAttribute('data-cp-size-step')) || 0);
+                });
+            });
+
+            if (colorButton && colorPalette) {
+                colorButton.addEventListener('click', function () {
+                    rememberToolbarRange();
+                    togglePalette(colorPalette, colorButton);
+                });
+                Array.prototype.forEach.call(colorPalette.querySelectorAll('[data-cp-color]'), function (swatch) {
+                    swatch.addEventListener('click', function () {
+                        applyTextColor(swatch.getAttribute('data-cp-color') || '');
+                    });
+                });
+            }
+
+            if (highlightButton && highlightPalette) {
+                highlightButton.addEventListener('click', function () {
+                    rememberToolbarRange();
+                    togglePalette(highlightPalette, highlightButton);
+                });
+                Array.prototype.forEach.call(highlightPalette.querySelectorAll('[data-cp-highlight]'), function (swatch) {
+                    swatch.addEventListener('click', function () {
+                        applyHighlight(swatch.getAttribute('data-cp-highlight') || '');
+                    });
+                });
+            }
+
+            window.addEventListener('resize', repositionOpenPopovers);
+            document.addEventListener('scroll', repositionOpenPopovers, true);
 
             if (insertToggle) {
                 insertToggle.addEventListener('click', function () {
@@ -1094,13 +1338,27 @@
             }
 
             document.addEventListener('click', function (event) {
-                if (!insertMenu || insertMenu.hidden) {
-                    return;
+                var target = event.target;
+                var inside = function (node, button) {
+                    return (node && node.contains(target)) || (button && button.contains(target));
+                };
+                if (insertMenu && !insertMenu.hidden && !inside(insertMenu, insertToggle)) {
+                    closeInsertMenu(false);
                 }
-                if (insertMenu.contains(event.target) || (insertToggle && insertToggle.contains(event.target))) {
-                    return;
+                if (colorPalette && !colorPalette.hidden && !inside(colorPalette, colorButton)) {
+                    colorPalette.hidden = true;
+                    colorButton.setAttribute('aria-expanded', 'false');
                 }
-                closeInsertMenu(false);
+                if (highlightPalette && !highlightPalette.hidden && !inside(highlightPalette, highlightButton)) {
+                    highlightPalette.hidden = true;
+                    highlightButton.setAttribute('aria-expanded', 'false');
+                }
+                if (linkDialog && !linkDialog.hidden && !inside(linkDialog, linkToggleButton)) {
+                    closeLinkDialog(false);
+                }
+                if (videoDialog && !videoDialog.hidden && !inside(videoDialog, videoToggleButton)) {
+                    closeVideoDialog(false);
+                }
             });
         }
 
@@ -1192,6 +1450,12 @@
             }
             if (attrs.fontSize) {
                 declarations.push('font-size: ' + String(attrs.fontSize));
+            }
+            if (attrs.color) {
+                declarations.push('color: ' + String(attrs.color));
+            }
+            if (attrs.backgroundColor) {
+                declarations.push('background-color: ' + String(attrs.backgroundColor));
             }
             return declarations.join('; ');
         }
@@ -1785,6 +2049,7 @@
                 if (insertMenu && !insertMenu.hidden) {
                     closeInsertMenu(true);
                 }
+                closePalettes(false);
             }
         });
 
