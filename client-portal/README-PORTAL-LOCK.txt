@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.13.1
+Enterprise1979 Publisher Portal 3.14.0
 
 WordPress owner account
 enterpriseenteng@gmail.com
