@@ -37,7 +37,7 @@ $about_nav_editor_data = wp_json_encode([
     <div>
         <p class="cp-eyebrow"><?php esc_html_e('Publication Sections', 'client-portal'); ?></p>
         <h2><?php esc_html_e('Pages', 'client-portal'); ?></h2>
-        <p><?php esc_html_e('Manage standalone institutional pages such as About Us, Staff, and Join the Publication.', 'client-portal'); ?></p>
+        <p><?php esc_html_e('Manage the standalone institutional pages of The Enterprise, such as About Us, Staff, and Join the Publication.', 'client-portal'); ?></p>
     </div>
     <div class="cp-page-heading-actions">
         <a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-categories')); ?>">
@@ -53,112 +53,99 @@ $about_nav_editor_data = wp_json_encode([
 
 <?php cp_render_admin_notice($notice); ?>
 
-<section class="cp-card cp-table-card">
-    <div class="cp-card-header">
-        <div>
-            <h3><?php esc_html_e('Managed Pages', 'client-portal'); ?></h3>
-            <p><?php echo esc_html(sprintf(_n('%s page', '%s pages', count($pages), 'client-portal'), number_format_i18n(count($pages)))); ?></p>
-        </div>
-        <button
-            type="button"
-            class="btn btn-outline-secondary cp-icon-only-btn"
-            data-bs-toggle="modal"
-            data-bs-target="#cp-about-nav-modal"
-            aria-label="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
-            title="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
-        >
-            <i class="bi bi-gear-fill" aria-hidden="true"></i>
-        </button>
+<div class="cp-pages-toolbar">
+    <div class="cp-pages-toolbar-meta">
+        <strong><?php echo esc_html(sprintf(_n('%s existing page', '%s existing pages', count($pages), 'client-portal'), number_format_i18n(count($pages)))); ?></strong>
+        <span><?php esc_html_e('These are live WordPress pages. Editing one updates the existing page.', 'client-portal'); ?></span>
     </div>
+    <button
+        type="button"
+        class="btn btn-outline-secondary cp-icon-only-btn"
+        data-bs-toggle="modal"
+        data-bs-target="#cp-about-nav-modal"
+        aria-label="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
+        title="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
+    >
+        <i class="bi bi-gear-fill" aria-hidden="true"></i>
+    </button>
+</div>
 
-    <div class="table-responsive">
-        <table class="cp-table table">
-            <thead>
-                <tr>
-                    <th><?php esc_html_e('Page', 'client-portal'); ?></th>
-                    <th><?php esc_html_e('Status', 'client-portal'); ?></th>
-                    <th><?php esc_html_e('Link', 'client-portal'); ?></th>
-                    <th><?php esc_html_e('About Us Nav', 'client-portal'); ?></th>
-                    <th><?php esc_html_e('Actions', 'client-portal'); ?></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if ($pages) : ?>
-                    <?php foreach ($pages as $page_post) : ?>
-                        <?php
-                        $is_home = cp_page_is_home($page_post);
-                        $is_about_parent = cp_page_is_about_us_parent($page_post);
-                        $is_protected = cp_page_is_protected($page_post);
-                        $in_about_nav = '1' === get_post_meta($page_post->ID, CP_PAGE_ABOUT_NAV_META, true);
-                        $permalink = get_permalink($page_post);
-                        $status_active = 'publish' === $page_post->post_status;
-                        ?>
-                        <tr>
-                            <td>
-                                <strong><?php echo esc_html($page_post->post_title); ?></strong>
-                                <?php if ($is_home) : ?>
-                                    <span class="cp-badge cp-badge-secondary"><i class="bi bi-house-fill" aria-hidden="true"></i> <?php esc_html_e('Home', 'client-portal'); ?></span>
-                                <?php elseif ($is_about_parent) : ?>
-                                    <span class="cp-badge cp-badge-secondary"><i class="bi bi-signpost-2-fill" aria-hidden="true"></i> <?php esc_html_e('About Us Parent', 'client-portal'); ?></span>
-                                <?php endif; ?>
-                                <br><small class="cp-table-subtitle"><?php echo esc_html('/' . $page_post->post_name . '/'); ?></small>
-                            </td>
-                            <td>
-                                <span class="cp-badge cp-badge-<?php echo $status_active ? 'success' : 'secondary'; ?>">
-                                    <?php echo $status_active ? esc_html__('Active', 'client-portal') : esc_html__('Inactive', 'client-portal'); ?>
-                                </span>
-                            </td>
-                            <td>
-                                <a class="cp-page-link" href="<?php echo esc_url($permalink); ?>" target="_blank" rel="noopener noreferrer" title="<?php echo esc_attr($permalink); ?>">
-                                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View', 'client-portal'); ?>
-                                </a>
-                            </td>
-                            <td>
-                                <?php if ($is_home || $is_about_parent) : ?>
-                                    <span class="cp-table-subtitle">&mdash;</span>
-                                <?php elseif ($in_about_nav) : ?>
-                                    <span class="cp-badge cp-badge-success"><?php esc_html_e('In dropdown', 'client-portal'); ?></span>
-                                    <div class="cp-actions cp-actions-tight">
-                                        <a class="cp-icon-button" href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['move_about_nav' => 1, 'id' => $page_post->ID, 'direction' => 'up']), 'cp_move_about_nav_' . $page_post->ID)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Move %s up', 'client-portal'), $page_post->post_title)); ?>"><i class="bi bi-arrow-up" aria-hidden="true"></i></a>
-                                        <a class="cp-icon-button" href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['move_about_nav' => 1, 'id' => $page_post->ID, 'direction' => 'down']), 'cp_move_about_nav_' . $page_post->ID)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Move %s down', 'client-portal'), $page_post->post_title)); ?>"><i class="bi bi-arrow-down" aria-hidden="true"></i></a>
-                                    </div>
-                                <?php else : ?>
-                                    <span class="cp-table-subtitle"><?php esc_html_e('Not shown', 'client-portal'); ?></span>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <div class="cp-actions">
-                                    <a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-page-edit', ['id' => $page_post->ID])); ?>">
-                                        <i class="bi bi-pencil" aria-hidden="true"></i>
-                                        <span><?php esc_html_e('Edit', 'client-portal'); ?></span>
-                                    </a>
-                                    <?php if (!$is_protected) : ?>
-                                        <a
-                                            class="btn btn-sm btn-outline-danger"
-                                            data-cp-confirm="<?php echo esc_attr__('Move this page to Trash?', 'client-portal'); ?>"
-                                            data-cp-confirm-title="<?php echo esc_attr__('Delete Page', 'client-portal'); ?>"
-                                            data-cp-confirm-label="<?php echo esc_attr__('Delete Page', 'client-portal'); ?>"
-                                            data-cp-confirm-tone="danger"
-                                            href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['action' => 'delete', 'id' => $page_post->ID]), 'cp_delete_page_' . $page_post->ID)); ?>"
-                                        >
-                                            <i class="bi bi-trash" aria-hidden="true"></i>
-                                            <span><?php esc_html_e('Delete', 'client-portal'); ?></span>
-                                        </a>
-                                    <?php else : ?>
-                                        <span class="cp-badge cp-badge-secondary" title="<?php esc_attr_e('This page is protected and cannot be deleted from the Publisher Portal.', 'client-portal'); ?>"><i class="bi bi-shield-lock" aria-hidden="true"></i> <?php esc_html_e('Protected', 'client-portal'); ?></span>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php else : ?>
-                    <tr>
-                        <td colspan="5" class="cp-empty-state"><?php esc_html_e('No pages found.', 'client-portal'); ?></td>
-                    </tr>
-                <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
+<section class="cp-pages-grid" aria-label="<?php esc_attr_e('Managed pages', 'client-portal'); ?>">
+    <?php if ($pages) : ?>
+        <?php foreach ($pages as $page_post) : ?>
+            <?php
+            $is_home = cp_page_is_home($page_post);
+            $is_about_parent = cp_page_is_about_us_parent($page_post);
+            $is_protected = cp_page_is_protected($page_post);
+            $in_about_nav = '1' === get_post_meta($page_post->ID, CP_PAGE_ABOUT_NAV_META, true);
+            $permalink = get_permalink($page_post);
+            $status_active = 'publish' === $page_post->post_status;
+            ?>
+            <article class="cp-page-card<?php echo $is_home ? ' cp-page-card-home' : ''; ?>">
+                <header class="cp-page-card-head">
+                    <span class="cp-page-card-icon" aria-hidden="true">
+                        <i class="bi <?php echo $is_home ? 'bi-house-fill' : ($is_about_parent ? 'bi-signpost-2-fill' : 'bi-file-earmark-text'); ?>"></i>
+                    </span>
+                    <div class="cp-page-card-title">
+                        <h3><?php echo esc_html($page_post->post_title); ?></h3>
+                        <p title="<?php echo esc_attr($permalink); ?>"><?php echo esc_html('/' . $page_post->post_name . '/'); ?></p>
+                    </div>
+                    <span class="cp-badge cp-badge-<?php echo $status_active ? 'success' : 'secondary'; ?>">
+                        <?php echo $status_active ? esc_html__('Active', 'client-portal') : esc_html__('Inactive', 'client-portal'); ?>
+                    </span>
+                </header>
+
+                <div class="cp-page-card-meta">
+                    <span class="cp-page-chip"><i class="bi bi-shield-check" aria-hidden="true"></i> <?php echo esc_html(sprintf(__('WordPress Page #%s', 'client-portal'), number_format_i18n($page_post->ID))); ?></span>
+                    <?php if ($is_home) : ?>
+                        <span class="cp-page-chip"><i class="bi bi-lock-fill" aria-hidden="true"></i> <?php esc_html_e('Home (protected)', 'client-portal'); ?></span>
+                    <?php elseif ($is_about_parent) : ?>
+                        <span class="cp-page-chip"><i class="bi bi-lock-fill" aria-hidden="true"></i> <?php esc_html_e('About Us parent (protected)', 'client-portal'); ?></span>
+                    <?php endif; ?>
+                    <?php if (!$is_home && !$is_about_parent) : ?>
+                        <?php if ($in_about_nav) : ?>
+                            <span class="cp-page-chip cp-page-chip-accent"><i class="bi bi-menu-down" aria-hidden="true"></i> <?php esc_html_e('In About Us dropdown', 'client-portal'); ?></span>
+                        <?php else : ?>
+                            <span class="cp-page-chip"><?php esc_html_e('Not in About Us dropdown', 'client-portal'); ?></span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+
+                <footer class="cp-page-card-actions">
+                    <a class="btn btn-sm btn-outline-secondary" href="<?php echo esc_url($permalink); ?>" target="_blank" rel="noopener noreferrer" title="<?php echo esc_attr($permalink); ?>">
+                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                        <span><?php esc_html_e('View', 'client-portal'); ?></span>
+                    </a>
+                    <?php if ($in_about_nav && !$is_home && !$is_about_parent) : ?>
+                        <a class="cp-icon-button" href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['move_about_nav' => 1, 'id' => $page_post->ID, 'direction' => 'up']), 'cp_move_about_nav_' . $page_post->ID)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Move %s up', 'client-portal'), $page_post->post_title)); ?>" title="<?php esc_attr_e('Move up in About Us dropdown', 'client-portal'); ?>"><i class="bi bi-arrow-up" aria-hidden="true"></i></a>
+                        <a class="cp-icon-button" href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['move_about_nav' => 1, 'id' => $page_post->ID, 'direction' => 'down']), 'cp_move_about_nav_' . $page_post->ID)); ?>" aria-label="<?php echo esc_attr(sprintf(__('Move %s down', 'client-portal'), $page_post->post_title)); ?>" title="<?php esc_attr_e('Move down in About Us dropdown', 'client-portal'); ?>"><i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+                    <?php endif; ?>
+                    <span class="cp-page-card-actions-spacer"></span>
+                    <a class="btn btn-sm btn-primary" href="<?php echo esc_url(cp_admin_url('cp-page-edit', ['id' => $page_post->ID])); ?>">
+                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                        <span><?php esc_html_e('Edit', 'client-portal'); ?></span>
+                    </a>
+                    <?php if (!$is_protected) : ?>
+                        <a
+                            class="btn btn-sm btn-outline-danger"
+                            data-cp-confirm="<?php echo esc_attr__('Move this page to Trash?', 'client-portal'); ?>"
+                            data-cp-confirm-title="<?php echo esc_attr__('Delete Page', 'client-portal'); ?>"
+                            data-cp-confirm-label="<?php echo esc_attr__('Delete Page', 'client-portal'); ?>"
+                            data-cp-confirm-tone="danger"
+                            href="<?php echo esc_url(wp_nonce_url(cp_admin_url('cp-pages', ['action' => 'delete', 'id' => $page_post->ID]), 'cp_delete_page_' . $page_post->ID)); ?>"
+                            aria-label="<?php echo esc_attr(sprintf(__('Delete %s', 'client-portal'), $page_post->post_title)); ?>"
+                        >
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </a>
+                    <?php else : ?>
+                        <span class="cp-page-chip cp-page-chip-muted" title="<?php esc_attr_e('This page is protected and cannot be deleted from the Publisher Portal.', 'client-portal'); ?>"><i class="bi bi-shield-lock" aria-hidden="true"></i> <?php esc_html_e('Protected', 'client-portal'); ?></span>
+                    <?php endif; ?>
+                </footer>
+            </article>
+        <?php endforeach; ?>
+    <?php else : ?>
+        <p class="cp-empty-state"><?php esc_html_e('No pages found.', 'client-portal'); ?></p>
+    <?php endif; ?>
 </section>
 
 <div

@@ -551,71 +551,171 @@ function cp_render_page_divider_editor_fields($block, $block_id)
     <?php
 }
 
+/**
+ * Whether a Page's block list contains a Staff Grid (used by
+ * templates/page-builder.php to offer the dedicated Page Details / Staff
+ * Grid tabs only on Pages that actually manage people).
+ */
+function cp_page_has_staff_grid($blocks)
+{
+    if (!is_array($blocks)) {
+        return false;
+    }
+    foreach ($blocks as $block) {
+        if (is_array($block) && isset($block['type']) && 'staff_grid' === $block['type']) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Ordered Staff sections from the saved people list: first-appearance group
+ * order, people kept in their stored order within each section - the exact
+ * same grouping cp_render_staff_grid_block() gives the public page. An
+ * empty list still yields one default section so an empty Staff Grid block
+ * (or a duplicated one) has somewhere to add a person.
+ */
+function cp_group_staff_members($people)
+{
+    $groups = [];
+    foreach (is_array($people) ? $people : [] as $member) {
+        if (!is_array($member)) {
+            continue;
+        }
+        $group = isset($member['group']) && '' !== trim((string) $member['group'])
+            ? (string) $member['group']
+            : __('Staff', 'client-portal');
+        if (!isset($groups[$group])) {
+            $groups[$group] = [];
+        }
+        $groups[$group][] = $member;
+    }
+
+    if (empty($groups)) {
+        $groups[__('Staff', 'client-portal')] = [];
+    }
+
+    return $groups;
+}
+
+/**
+ * The visual Staff Grid editor: one full-width section per Staff group, with
+ * a heading, divider, and a card row per group - the same composition the
+ * public Staff page renders (includes/page-builder.php
+ * cp_render_staff_section()), so an administrator manages the page they
+ * actually see. Every card keeps its structured fields (name, position,
+ * group, alt, attachment ID, bundled artwork) in hidden inputs; the visible
+ * artwork is only the preview. The long per-person form it replaces is now
+ * the profile modal in templates/page-builder.php.
+ */
 function cp_render_page_staff_grid_editor_fields($block, $block_id)
 {
     $people = isset($block['people']) && is_array($block['people']) ? $block['people'] : [];
+    $groups = cp_group_staff_members($people);
     ?>
     <div class="cp-staff-editor" data-cp-staff-editor>
-        <div class="cp-staff-editor-list" data-cp-staff-list>
-            <?php foreach ($people as $person_index => $member) : cp_render_page_staff_member_editor($member, $person_index); endforeach; ?>
-        </div>
-        <button type="button" class="btn btn-outline-primary btn-sm" data-cp-staff-add>
-            <i class="bi bi-person-plus" aria-hidden="true"></i> <?php esc_html_e('Add Person', 'client-portal'); ?>
-        </button>
+        <p class="cp-staff-editor-help">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to edit its arrangement or add a profile.', 'client-portal'); ?>
+        </p>
+        <?php foreach ($groups as $group_label => $members) : ?>
+            <section class="cp-staff-section-editor" data-cp-staff-section data-cp-staff-group="<?php echo esc_attr($group_label); ?>">
+                <div class="cp-staff-section-editor-head">
+                    <div class="cp-staff-section-editor-title">
+                        <h4><?php echo esc_html($group_label); ?></h4>
+                        <span class="cp-staff-section-editor-count" data-cp-staff-count><?php echo esc_html(number_format_i18n(count($members))); ?></span>
+                    </div>
+                    <div class="cp-staff-section-editor-tools">
+                        <button type="button" class="cp-staff-section-done" data-cp-staff-section-done hidden>
+                            <i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Done', 'client-portal'); ?>
+                        </button>
+                        <div class="cp-staff-section-menu-wrap">
+                            <button type="button" class="cp-staff-section-menu-toggle" data-cp-staff-section-menu aria-haspopup="menu" aria-expanded="false" aria-label="<?php echo esc_attr(sprintf(__('Options for %s', 'client-portal'), $group_label)); ?>" title="<?php esc_attr_e('Section options', 'client-portal'); ?>">
+                                <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                            </button>
+                            <div class="cp-staff-section-menu" data-cp-staff-section-menu-panel role="menu" hidden>
+                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-section-edit>
+                                    <i class="bi bi-pencil" aria-hidden="true"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span>
+                                </button>
+                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-add-profile>
+                                    <i class="bi bi-person-plus" aria-hidden="true"></i><span><?php esc_html_e('Add Profile', 'client-portal'); ?></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <hr class="cp-staff-section-editor-divider">
+                <div class="cp-staff-section-editor-grid" data-cp-staff-grid>
+                    <?php
+                    $chunks = array_chunk($members, 6);
+                    foreach ($chunks as $chunk_index => $chunk) :
+                        $row_size = count($chunk);
+                        $row_classes = ['cp-staff-admin-row', 'cp-staff-admin-row-' . $row_size];
+                        if ($chunk_index === count($chunks) - 1 && $row_size < 6) {
+                            $row_classes[] = 'cp-staff-admin-row-partial';
+                        }
+                        ?>
+                        <div class="<?php echo esc_attr(implode(' ', $row_classes)); ?>" data-cp-staff-row>
+                            <?php foreach ($chunk as $member) : cp_render_page_staff_member_editor($member, 0); endforeach; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endforeach; ?>
     </div>
     <?php
 }
 
+/**
+ * One Staff profile card in the visual editor: image-only artwork preview
+ * with the person's name/position as an admin caption (the public card stays
+ * image-only - see cp_render_staff_portrait()), a hover/focus Edit action,
+ * an edit-mode delete control, and edit-mode move buttons. All values live in
+ * hidden inputs so the existing block serializer (assets/js/page-builder.js
+ * readBlockData()) saves exactly the same metadata shape as before.
+ */
 function cp_render_page_staff_member_editor($member, $index)
 {
     $member = is_array($member) ? $member : [];
+    $name = isset($member['name']) ? (string) $member['name'] : '';
+    $position = isset($member['position']) ? (string) $member['position'] : '';
+    $group = isset($member['group']) ? (string) $member['group'] : '';
+    $alt = isset($member['alt']) ? (string) $member['alt'] : '';
     $attachment_id = isset($member['attachment_id']) ? absint($member['attachment_id']) : 0;
     $bundled = isset($member['bundled']) ? (string) $member['bundled'] : '';
     $attachment_url = $attachment_id ? wp_get_attachment_image_url($attachment_id, 'medium') : '';
     $bundled_url = cp_staff_bundled_artwork_url($bundled);
     $preview_url = $attachment_url ? $attachment_url : $bundled_url;
-    if ($attachment_url) {
-        $source_label = __('Uploaded image', 'client-portal');
-    } elseif ($bundled_url) {
-        $source_label = __('Bundled artwork', 'client-portal');
-    } else {
-        $source_label = __('Placeholder', 'client-portal');
-    }
+    $display_name = '' !== $name ? $name : __('New profile', 'client-portal');
     ?>
-    <div class="cp-staff-editor-card" data-cp-staff-person>
-        <div class="cp-staff-editor-portrait">
-            <div class="cp-staff-editor-portrait-preview" data-cp-staff-portrait-preview<?php if (!$preview_url) : ?> data-empty<?php endif; ?>>
+    <div class="cp-staff-person" data-cp-staff-person data-cp-staff-display-name="<?php echo esc_attr($display_name); ?>">
+        <input type="hidden" data-cp-staff-field="name" value="<?php echo esc_attr($name); ?>">
+        <input type="hidden" data-cp-staff-field="position" value="<?php echo esc_attr($position); ?>">
+        <input type="hidden" data-cp-staff-field="group" value="<?php echo esc_attr($group); ?>">
+        <input type="hidden" data-cp-staff-field="alt" value="<?php echo esc_attr($alt); ?>">
+        <input type="hidden" data-cp-staff-field="bundled" value="<?php echo esc_attr($bundled); ?>">
+        <input type="hidden" data-cp-staff-field="attachment_id" value="<?php echo esc_attr($attachment_id); ?>"<?php if ($attachment_url) : ?> data-preview-url="<?php echo esc_url($attachment_url); ?>"<?php endif; ?>>
+
+        <div class="cp-staff-person-media">
+            <div class="cp-staff-person-art" data-cp-staff-portrait-preview<?php if (!$preview_url) : ?> data-empty<?php endif; ?>>
                 <?php if ($preview_url) : ?><img src="<?php echo esc_url($preview_url); ?>" alt="" loading="lazy" decoding="async"><?php else : ?><?php echo cp_render_staff_portrait_placeholder(); // Static trusted markup. ?><?php endif; ?>
             </div>
-            <small class="cp-staff-editor-source" data-cp-staff-source><?php echo esc_html($source_label); ?></small>
-            <input type="hidden" data-cp-staff-field="attachment_id" value="<?php echo esc_attr($attachment_id); ?>"<?php if ($attachment_url) : ?> data-preview-url="<?php echo esc_url($attachment_url); ?>"<?php endif; ?>>
-            <div class="cp-staff-editor-portrait-actions">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-cp-staff-select-portrait><?php esc_html_e('Upload / Select', 'client-portal'); ?></button>
-                <button type="button" class="btn btn-sm btn-outline-danger" data-cp-staff-remove-portrait<?php if (!$attachment_id) : ?> hidden<?php endif; ?>><?php esc_html_e('Remove', 'client-portal'); ?></button>
-            </div>
+            <button type="button" class="cp-staff-person-edit" data-cp-staff-edit-card aria-label="<?php echo esc_attr(sprintf(__('Edit %s', 'client-portal'), $display_name)); ?>">
+                <i class="bi bi-pencil" aria-hidden="true"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span>
+            </button>
+            <button type="button" class="cp-staff-person-delete" data-cp-staff-delete-card hidden aria-label="<?php echo esc_attr(sprintf(__('Delete %s', 'client-portal'), $display_name)); ?>">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <span class="cp-staff-person-drag" data-cp-staff-drag hidden aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
         </div>
-        <div class="cp-staff-editor-fields">
-            <div class="row g-2">
-                <div class="col-md-6"><label class="form-label"><?php esc_html_e('Name', 'client-portal'); ?></label><input class="form-control form-control-sm" data-cp-staff-field="name" value="<?php echo esc_attr(isset($member['name']) ? $member['name'] : ''); ?>"></div>
-                <div class="col-md-6"><label class="form-label"><?php esc_html_e('Position', 'client-portal'); ?></label><input class="form-control form-control-sm" data-cp-staff-field="position" value="<?php echo esc_attr(isset($member['position']) ? $member['position'] : ''); ?>"></div>
-                <div class="col-md-6"><label class="form-label"><?php esc_html_e('Section / Group', 'client-portal'); ?></label><input class="form-control form-control-sm" data-cp-staff-field="group" value="<?php echo esc_attr(isset($member['group']) ? $member['group'] : ''); ?>" placeholder="<?php esc_attr_e('e.g. Editorial Board', 'client-portal'); ?>"></div>
-                <div class="col-md-6"><label class="form-label"><?php esc_html_e('Alt text', 'client-portal'); ?></label><input class="form-control form-control-sm" data-cp-staff-field="alt" value="<?php echo esc_attr(isset($member['alt']) ? $member['alt'] : ''); ?>"></div>
-                <div class="col-md-6">
-                    <label class="form-label"><?php esc_html_e('Bundled Artwork', 'client-portal'); ?></label>
-                    <select class="form-select form-select-sm" data-cp-staff-field="bundled">
-                        <option value=""><?php esc_html_e('None', 'client-portal'); ?></option>
-                        <?php foreach (array_keys(cp_staff_bundled_artwork()) as $artwork_key) : ?>
-                            <option value="<?php echo esc_attr($artwork_key); ?>" <?php selected($bundled, $artwork_key); ?>><?php echo esc_html($artwork_key . '.svg'); ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <div class="form-text"><?php esc_html_e('Used when no uploaded image is selected.', 'client-portal'); ?></div>
-                </div>
-            </div>
+        <div class="cp-staff-person-caption">
+            <strong data-cp-staff-name-label><?php echo esc_html($display_name); ?></strong>
+            <small data-cp-staff-position-label<?php if ('' === $position) : ?> hidden<?php endif; ?>><?php echo esc_html($position); ?></small>
         </div>
-        <div class="cp-staff-editor-actions">
-            <button type="button" class="cp-icon-button" data-cp-staff-move-up title="<?php esc_attr_e('Move Up', 'client-portal'); ?>"><i class="bi bi-arrow-up"></i></button>
-            <button type="button" class="cp-icon-button" data-cp-staff-move-down title="<?php esc_attr_e('Move Down', 'client-portal'); ?>"><i class="bi bi-arrow-down"></i></button>
-            <button type="button" class="cp-icon-button cp-icon-button-danger" data-cp-staff-remove title="<?php esc_attr_e('Remove Person', 'client-portal'); ?>"><i class="bi bi-trash"></i></button>
+        <div class="cp-staff-person-moves" data-cp-staff-moves hidden>
+            <button type="button" class="cp-staff-person-move" data-cp-staff-move-left aria-label="<?php echo esc_attr(sprintf(__('Move %s left', 'client-portal'), $display_name)); ?>" title="<?php esc_attr_e('Move left', 'client-portal'); ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+            <button type="button" class="cp-staff-person-move" data-cp-staff-move-right aria-label="<?php echo esc_attr(sprintf(__('Move %s right', 'client-portal'), $display_name)); ?>" title="<?php esc_attr_e('Move right', 'client-portal'); ?>"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
         </div>
     </div>
     <?php

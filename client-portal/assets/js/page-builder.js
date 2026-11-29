@@ -8,6 +8,7 @@
         }
 
         var blockList = form.querySelector('[data-cp-block-list]');
+        var staffBlockList = form.querySelector('[data-cp-staff-block-list]');
         var emptyState = form.querySelector('[data-cp-builder-empty]');
         var blockCount = form.querySelector('[data-cp-block-count]');
         var addBlockArea = form.querySelector('[data-cp-add-block]');
@@ -29,6 +30,18 @@
         var editorFailureLogged = false;
         var chooserState = null;
         var menuState = null;
+        var dirtyBadge = form.querySelector('[data-cp-unsaved]');
+        var isDirty = false;
+
+        function markDirty() {
+            if (isDirty) {
+                return;
+            }
+            isDirty = true;
+            if (dirtyBadge) {
+                dirtyBadge.hidden = false;
+            }
+        }
 
         function text(key, fallback) {
             return strings[key] || fallback;
@@ -339,8 +352,25 @@
          * Block data <-> DOM
          * ---------------------------------------------------------------- */
 
+        /* Blocks can live in the normal canvas and, on a Staff page, in the
+           separate Staff Grid panel. Both are read in document order so the
+           saved block list keeps its shape regardless of which tab is open. */
+        function blockContainers() {
+            return [blockList, staffBlockList].filter(function (container) {
+                return !!container;
+            });
+        }
+
+        function isBlockContainer(node) {
+            return blockContainers().indexOf(node) !== -1;
+        }
+
         function allBlocks() {
-            return Array.prototype.slice.call(blockList.querySelectorAll(':scope > [data-cp-block]'));
+            var blocks = [];
+            blockContainers().forEach(function (container) {
+                blocks = blocks.concat(Array.prototype.slice.call(container.querySelectorAll(':scope > [data-cp-block]')));
+            });
+            return blocks;
         }
 
         function previousBlock(block) {
@@ -405,12 +435,8 @@
                 setImagePreview(block, parseInt(data.attachment_id, 10) > 0 ? (data._previewUrl || '') : '');
             }
             if ('staff_grid' === type && Array.isArray(data.people)) {
-                var list = block.querySelector('[data-cp-staff-list]');
                 data.people.forEach(function (person) {
-                    var personEl = createStaffPerson(person);
-                    if (personEl) {
-                        list.appendChild(personEl);
-                    }
+                    appendStaffPerson(block, person);
                 });
             }
             refreshDivider(block);
@@ -418,7 +444,7 @@
         }
 
         function serializeBlocks() {
-            editorsIn(blockList).forEach(syncEditor);
+            editorsIn(form).forEach(syncEditor);
             blocksField.value = JSON.stringify(allBlocks().map(readBlockData));
         }
 
@@ -440,27 +466,27 @@
             return block;
         }
 
-        function createStaffPerson(person) {
+        function createStaffCard(person) {
             var template = document.querySelector('template[data-cp-staff-person-template]');
             if (!template) {
                 return null;
             }
             var holder = document.createElement('div');
             holder.innerHTML = template.innerHTML;
-            var personEl = holder.querySelector('[data-cp-staff-person]');
+            var card = holder.querySelector('[data-cp-staff-person]');
             person = person || {};
-            personEl.querySelectorAll('[data-cp-staff-field]').forEach(function (field) {
+            card.querySelectorAll('[data-cp-staff-field]').forEach(function (field) {
                 var key = field.getAttribute('data-cp-staff-field');
                 if (Object.prototype.hasOwnProperty.call(person, key) && null !== person[key] && undefined !== person[key]) {
                     field.value = String(person[key]);
                 }
             });
-            var idField = personEl.querySelector('[data-cp-staff-field="attachment_id"]');
+            var idField = card.querySelector('[data-cp-staff-field="attachment_id"]');
             if (idField && parseInt(idField.value, 10) > 0 && person._previewUrl) {
                 idField.setAttribute('data-preview-url', person._previewUrl);
             }
-            refreshStaffPreview(personEl);
-            return personEl;
+            refreshStaffCard(card);
+            return card;
         }
 
         /* ------------------------------------------------------------------
@@ -532,10 +558,10 @@
             if (!block) {
                 return null;
             }
-            if (reference && reference.parentNode === blockList) {
-                blockList.insertBefore(block, 'before' === position ? reference : reference.nextElementSibling);
+            if (reference && isBlockContainer(reference.parentNode)) {
+                reference.parentNode.insertBefore(block, 'before' === position ? reference : reference.nextElementSibling);
             } else {
-                blockList.appendChild(block);
+                (blockList || staffBlockList).appendChild(block);
             }
             initBlock(block);
             refreshBlocks();
@@ -563,7 +589,7 @@
             exitFullscreen(block);
             var editors = editorsIn(block);
             editors.forEach(removeEditor);
-            blockList.insertBefore(block, 'up' === direction ? sibling : sibling.nextElementSibling);
+            block.parentNode.insertBefore(block, 'up' === direction ? sibling : sibling.nextElementSibling);
             editors.forEach(initEditor);
             refreshBlocks();
             flash(block, 'cp-block-just-moved', 600);
@@ -744,10 +770,16 @@
             });
         }
 
-        /* Staff card preview mirrors the public image priority
-           (includes/page-builder.php cp_render_staff_portrait()): uploaded
-           image, then bundled artwork, then placeholder. State is read from
-           the card's own fields, so it survives duplication and reordering. */
+        /* ------------------------------------------------------------------
+         * Visual Staff Grid
+         *
+         * The visual editor shows one section per Staff group, exactly like
+         * the public page. Every card keeps the same structured metadata in
+         * hidden inputs (name, position, group, alt, attachment ID, bundled
+         * artwork), so the saved block data is unchanged - only the way an
+         * administrator edits it. Profile details live in the modal in
+         * templates/page-builder.php.
+         * ---------------------------------------------------------------- */
 
         var PLACEHOLDER_HTML = '<span class="cp-staff-portrait-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5Zm0 2c-4.42 0-8 2.24-8 5v2h16v-2c0-2.76-3.58-5-8-5Z"/></svg></span>';
 
@@ -755,17 +787,119 @@
            includes/helpers.php from assets/images/staff/. */
         var STAFF_ARTWORK = config.staffArtwork && 'object' === typeof config.staffArtwork ? config.staffArtwork : {};
 
-        function refreshStaffPreview(personEl) {
-            var preview = personEl.querySelector('[data-cp-staff-portrait-preview]');
-            var sourceLabel = personEl.querySelector('[data-cp-staff-source]');
-            var removeButton = personEl.querySelector('[data-cp-staff-remove-portrait]');
-            var idField = personEl.querySelector('[data-cp-staff-field="attachment_id"]');
-            var bundledField = personEl.querySelector('[data-cp-staff-field="bundled"]');
-            var attachmentUrl = idField && parseInt(idField.value, 10) > 0 ? (idField.getAttribute('data-preview-url') || '') : '';
-            var bundledKey = bundledField ? bundledField.value : '';
-            var bundledUrl = bundledKey && Object.prototype.hasOwnProperty.call(STAFF_ARTWORK, bundledKey) ? STAFF_ARTWORK[bundledKey] : '';
-            var url = attachmentUrl || bundledUrl;
+        var staffModalElement = document.getElementById('cp-staff-profile-modal');
+        var staffModalInstance = null;
+        var staffModalState = null;
+        var draggedStaffCard = null;
 
+        function staffSectionOf(card) {
+            return card ? card.closest('[data-cp-staff-section]') : null;
+        }
+
+        function staffGridOf(section) {
+            return section ? section.querySelector('[data-cp-staff-grid]') : null;
+        }
+
+        function staffCardsIn(section) {
+            var grid = staffGridOf(section);
+            return grid ? Array.prototype.slice.call(grid.querySelectorAll('[data-cp-staff-person]')) : [];
+        }
+
+        function staffField(card, key) {
+            return card ? card.querySelector('[data-cp-staff-field="' + key + '"]') : null;
+        }
+
+        function staffPreviewUrl(card) {
+            var idField = staffField(card, 'attachment_id');
+            var attachmentUrl = idField && parseInt(idField.value, 10) > 0 ? (idField.getAttribute('data-preview-url') || '') : '';
+            if (attachmentUrl) {
+                return attachmentUrl;
+            }
+            var bundledField = staffField(card, 'bundled');
+            var bundledKey = bundledField ? bundledField.value : '';
+            return bundledKey && Object.prototype.hasOwnProperty.call(STAFF_ARTWORK, bundledKey) ? STAFF_ARTWORK[bundledKey] : '';
+        }
+
+        /* Rebuilds a section's data-driven rows: at most six cards per row,
+           each row tagged with its own count so four-card rows read larger
+           than six-card rows, and an incomplete final row stays centered -
+           the same rule the public page applies (assets/css/frontend-pages.css). */
+        function reflowStaffRows(section) {
+            var grid = staffGridOf(section);
+            if (!grid) {
+                return;
+            }
+            var cards = staffCardsIn(section);
+            cards.forEach(function (card) {
+                card.remove();
+            });
+            Array.prototype.slice.call(grid.querySelectorAll('[data-cp-staff-row]')).forEach(function (row) {
+                row.remove();
+            });
+
+            var index = 0;
+            while (index < cards.length) {
+                var chunk = cards.slice(index, index + 6);
+                var row = document.createElement('div');
+                row.className = 'cp-staff-admin-row cp-staff-admin-row-' + chunk.length;
+                row.setAttribute('data-cp-staff-row', '');
+                if (index + chunk.length >= cards.length && chunk.length < 6) {
+                    row.classList.add('cp-staff-admin-row-partial');
+                }
+                chunk.forEach(function (card) {
+                    row.appendChild(card);
+                });
+                grid.appendChild(row);
+                index += 6;
+            }
+
+            var count = section.querySelector('[data-cp-staff-count]');
+            if (count) {
+                count.textContent = String(cards.length);
+            }
+        }
+
+        function refreshStaffCard(card) {
+            if (!card) {
+                return;
+            }
+            var nameField = staffField(card, 'name');
+            var positionField = staffField(card, 'position');
+            var name = nameField ? nameField.value.trim() : '';
+            var position = positionField ? positionField.value.trim() : '';
+            var displayName = name || 'New profile';
+
+            card.setAttribute('data-cp-staff-display-name', displayName);
+
+            var nameLabel = card.querySelector('[data-cp-staff-name-label]');
+            if (nameLabel) {
+                nameLabel.textContent = displayName;
+            }
+            var positionLabel = card.querySelector('[data-cp-staff-position-label]');
+            if (positionLabel) {
+                positionLabel.textContent = position;
+                positionLabel.hidden = '' === position;
+            }
+
+            var editButton = card.querySelector('[data-cp-staff-edit-card]');
+            if (editButton) {
+                editButton.setAttribute('aria-label', 'Edit ' + displayName);
+            }
+            var deleteButton = card.querySelector('[data-cp-staff-delete-card]');
+            if (deleteButton) {
+                deleteButton.setAttribute('aria-label', 'Delete ' + displayName);
+            }
+            var leftButton = card.querySelector('[data-cp-staff-move-left]');
+            var rightButton = card.querySelector('[data-cp-staff-move-right]');
+            if (leftButton) {
+                leftButton.setAttribute('aria-label', 'Move ' + displayName + ' left');
+            }
+            if (rightButton) {
+                rightButton.setAttribute('aria-label', 'Move ' + displayName + ' right');
+            }
+
+            var preview = card.querySelector('[data-cp-staff-portrait-preview]');
+            var url = staffPreviewUrl(card);
             if (preview) {
                 if (url) {
                     preview.textContent = '';
@@ -781,68 +915,456 @@
                     preview.setAttribute('data-empty', '');
                 }
             }
-            if (sourceLabel) {
-                sourceLabel.textContent = attachmentUrl ? 'Uploaded image' : (bundledUrl ? 'Bundled artwork' : 'Placeholder');
+        }
+
+        function staffSectionsIn(block) {
+            var editor = block ? block.querySelector('[data-cp-staff-editor]') : null;
+            return editor ? Array.prototype.slice.call(editor.querySelectorAll('[data-cp-staff-section]')) : [];
+        }
+
+        /* Finds the section for a group, or creates one from the existing
+           section chrome so newly added groups match the saved markup. */
+        function ensureStaffSection(block, groupName) {
+            var sections = staffSectionsIn(block);
+            var label = groupName || 'Staff';
+            var emptySection = null;
+            for (var i = 0; i < sections.length; i += 1) {
+                if (sections[i].getAttribute('data-cp-staff-group') === label) {
+                    return sections[i];
+                }
+                if (!emptySection && 0 === staffCardsIn(sections[i]).length) {
+                    emptySection = sections[i];
+                }
+            }
+            if (!sections.length) {
+                return null;
+            }
+            // An empty placeholder section (a new/duplicated block) is renamed
+            // instead of leaving a stray "Staff" section behind.
+            if (emptySection) {
+                emptySection.setAttribute('data-cp-staff-group', label);
+                var emptyTitle = emptySection.querySelector('h4');
+                if (emptyTitle) {
+                    emptyTitle.textContent = label;
+                }
+                var emptyMenu = emptySection.querySelector('[data-cp-staff-section-menu]');
+                if (emptyMenu) {
+                    emptyMenu.setAttribute('aria-label', 'Options for ' + label);
+                }
+                return emptySection;
+            }
+            var clone = sections[0].cloneNode(true);
+            var grid = staffGridOf(clone);
+            if (grid) {
+                grid.textContent = '';
+            }
+            clone.setAttribute('data-cp-staff-group', label);
+            clone.classList.remove('is-editing');
+            var title = clone.querySelector('h4');
+            if (title) {
+                title.textContent = label;
+            }
+            var count = clone.querySelector('[data-cp-staff-count]');
+            if (count) {
+                count.textContent = '0';
+            }
+            var done = clone.querySelector('[data-cp-staff-section-done]');
+            if (done) {
+                done.hidden = true;
+            }
+            var menu = clone.querySelector('[data-cp-staff-section-menu]');
+            if (menu) {
+                menu.setAttribute('aria-label', 'Options for ' + label);
+            }
+            var panel = clone.querySelector('[data-cp-staff-section-menu-panel]');
+            if (panel) {
+                panel.hidden = true;
+            }
+            var editor = block.querySelector('[data-cp-staff-editor]');
+            if (!editor) {
+                return null;
+            }
+            editor.appendChild(clone);
+            return clone;
+        }
+
+        function appendStaffPerson(block, person) {
+            var card = createStaffCard(person);
+            if (!card) {
+                return null;
+            }
+            var group = person && person.group ? String(person.group) : '';
+            var section = ensureStaffSection(block, group);
+            var grid = staffGridOf(section);
+            if (!grid) {
+                return null;
+            }
+            var groupField = staffField(card, 'group');
+            if (groupField) {
+                groupField.value = section.getAttribute('data-cp-staff-group');
+            }
+            card.setAttribute('data-cp-staff-section-group', section.getAttribute('data-cp-staff-group'));
+            grid.appendChild(card);
+            reflowStaffRows(section);
+            return card;
+        }
+
+        function closeStaffSectionMenus() {
+            form.querySelectorAll('[data-cp-staff-section-menu]').forEach(function (toggle) {
+                toggle.setAttribute('aria-expanded', 'false');
+            });
+            form.querySelectorAll('[data-cp-staff-section-menu-panel]').forEach(function (panel) {
+                panel.hidden = true;
+            });
+        }
+
+        function setStaffSectionEditing(section, editing) {
+            if (!section) {
+                return;
+            }
+            section.classList.toggle('is-editing', editing);
+            var done = section.querySelector('[data-cp-staff-section-done]');
+            if (done) {
+                done.hidden = !editing;
+            }
+            section.querySelectorAll('[data-cp-staff-delete-card]').forEach(function (button) {
+                button.hidden = !editing;
+            });
+            section.querySelectorAll('[data-cp-staff-drag]').forEach(function (handle) {
+                handle.hidden = !editing;
+            });
+            section.querySelectorAll('[data-cp-staff-moves]').forEach(function (moves) {
+                moves.hidden = !editing;
+            });
+            staffCardsIn(section).forEach(function (card) {
+                if (editing) {
+                    card.setAttribute('draggable', 'true');
+                } else {
+                    card.removeAttribute('draggable');
+                }
+            });
+            closeStaffSectionMenus();
+        }
+
+        function moveStaffCard(card, delta) {
+            if (!card) {
+                return;
+            }
+            var section = staffSectionOf(card);
+            var cards = staffCardsIn(section);
+            var index = cards.indexOf(card);
+            var target = cards[index + delta];
+            if (!target) {
+                return;
+            }
+            var grid = staffGridOf(section);
+            grid.insertBefore(card, delta < 0 ? target : target.nextSibling);
+            reflowStaffRows(section);
+            markDirty();
+            var button = card.querySelector(delta < 0 ? '[data-cp-staff-move-left]' : '[data-cp-staff-move-right]');
+            if (button) {
+                button.focus({ preventScroll: true });
+            }
+        }
+
+        /* ---- Profile modal ---- */
+
+        function ensureStaffModal() {
+            if (staffModalInstance || !staffModalElement || !window.bootstrap || !window.bootstrap.Modal) {
+                return staffModalInstance;
+            }
+            staffModalInstance = new window.bootstrap.Modal(staffModalElement);
+            staffModalElement.addEventListener('hidden.bs.modal', function () {
+                var state = staffModalState;
+                staffModalState = null;
+                if (state && state.isNew && state.card) {
+                    var section = staffSectionOf(state.card);
+                    state.card.remove();
+                    if (section) {
+                        reflowStaffRows(section);
+                    }
+                }
+            });
+            return staffModalInstance;
+        }
+
+        function staffModalFieldElements() {
+            var fields = {};
+            if (!staffModalElement) {
+                return fields;
+            }
+            staffModalElement.querySelectorAll('[data-cp-staff-modal-field]').forEach(function (field) {
+                fields[field.getAttribute('data-cp-staff-modal-field')] = field;
+            });
+            return fields;
+        }
+
+        function syncStaffModalPreview() {
+            if (!staffModalElement || !staffModalState) {
+                return;
+            }
+            var card = staffModalState.card;
+            var preview = staffModalElement.querySelector('[data-cp-staff-modal-preview]');
+            var source = staffModalElement.querySelector('[data-cp-staff-modal-source]');
+            var removeButton = staffModalElement.querySelector('[data-cp-staff-modal-remove]');
+            var selectLabel = staffModalElement.querySelector('[data-cp-staff-modal-select-label]');
+            var idField = staffField(card, 'attachment_id');
+            var hasAttachment = !!(idField && parseInt(idField.value, 10) > 0);
+            var url = staffPreviewUrl(card);
+            var bundledField = staffField(card, 'bundled');
+            var hasBundled = !!(bundledField && bundledField.value && Object.prototype.hasOwnProperty.call(STAFF_ARTWORK, bundledField.value));
+
+            if (preview) {
+                if (url) {
+                    preview.textContent = '';
+                    var image = document.createElement('img');
+                    image.src = url;
+                    image.alt = '';
+                    preview.appendChild(image);
+                } else {
+                    preview.innerHTML = PLACEHOLDER_HTML;
+                }
+            }
+            if (source) {
+                source.textContent = hasAttachment ? 'Profile image' : (hasBundled ? 'Existing artwork' : 'No profile image selected');
             }
             if (removeButton) {
-                removeButton.hidden = !attachmentUrl;
+                removeButton.hidden = !hasAttachment;
+            }
+            if (selectLabel) {
+                selectLabel.textContent = hasAttachment ? 'Replace Image' : 'Select Image';
+            }
+        }
+
+        function openStaffModal(card, options) {
+            if (!card || !ensureStaffModal()) {
+                return;
+            }
+            options = options || {};
+            staffModalState = { card: card, isNew: !!options.isNew };
+            var fields = staffModalFieldElements();
+            var section = staffSectionOf(card);
+            var groupName = section ? section.getAttribute('data-cp-staff-group') : '';
+
+            ['name', 'position', 'alt'].forEach(function (key) {
+                var source = staffField(card, key);
+                if (fields[key]) {
+                    fields[key].value = source ? source.value : '';
+                }
+            });
+
+            if (fields.group) {
+                fields.group.textContent = '';
+                var names = staffSectionsIn(card.closest('[data-cp-block]')).map(function (item) {
+                    return item.getAttribute('data-cp-staff-group');
+                });
+                if (groupName && names.indexOf(groupName) === -1) {
+                    names.push(groupName);
+                }
+                names.forEach(function (name) {
+                    var option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    fields.group.appendChild(option);
+                });
+                fields.group.value = groupName;
+            }
+
+            var error = staffModalElement.querySelector('[data-cp-staff-modal-error]');
+            if (error) {
+                error.hidden = true;
+            }
+            var title = staffModalElement.querySelector('.modal-title');
+            if (title) {
+                title.textContent = options.isNew ? 'Add Profile' : 'Profile Information';
+            }
+            syncStaffModalPreview();
+            staffModalInstance.show();
+
+            window.setTimeout(function () {
+                if (fields.name) {
+                    fields.name.focus();
+                }
+            }, 200);
+        }
+
+        function saveStaffModal() {
+            if (!staffModalState) {
+                return;
+            }
+            var card = staffModalState.card;
+            var fields = staffModalFieldElements();
+            var name = fields.name ? fields.name.value.trim() : '';
+            var error = staffModalElement.querySelector('[data-cp-staff-modal-error]');
+            if (!name) {
+                if (error) {
+                    error.hidden = false;
+                }
+                if (fields.name) {
+                    fields.name.focus();
+                }
+                return;
+            }
+
+            var position = fields.position ? fields.position.value.trim() : '';
+            var alt = fields.alt ? fields.alt.value.trim() : '';
+            var group = fields.group ? fields.group.value : '';
+
+            var nameField = staffField(card, 'name');
+            var positionField = staffField(card, 'position');
+            var altField = staffField(card, 'alt');
+            var groupField = staffField(card, 'group');
+            if (nameField) {
+                nameField.value = name;
+            }
+            if (positionField) {
+                positionField.value = position;
+            }
+            if (altField) {
+                altField.value = alt;
+            }
+            if (groupField && group) {
+                groupField.value = group;
+            }
+
+            if (group) {
+                var targetSection = ensureStaffSection(card.closest('[data-cp-block]'), group);
+                if (targetSection && targetSection !== staffSectionOf(card)) {
+                    var previousSection = staffSectionOf(card);
+                    staffGridOf(targetSection).appendChild(card);
+                    reflowStaffRows(targetSection);
+                    if (previousSection) {
+                        reflowStaffRows(previousSection);
+                    }
+                    var targetEditButton = card.querySelector('[data-cp-staff-edit-card]');
+                    if (targetEditButton) {
+                        targetEditButton.hidden = false;
+                    }
+                    setStaffSectionEditing(targetSection, false);
+                }
+            }
+
+            refreshStaffCard(card);
+            var section = staffSectionOf(card);
+            if (section) {
+                reflowStaffRows(section);
+            }
+            staffModalState.isNew = false;
+            markDirty();
+            staffModalInstance.hide();
+        }
+
+        function deleteStaffCard(card) {
+            var nameField = staffField(card, 'name');
+            var name = nameField && nameField.value.trim() ? nameField.value.trim() : 'this profile';
+            var remove = function () {
+                var section = staffSectionOf(card);
+                var editButton = card.querySelector('[data-cp-staff-edit-card]');
+                card.remove();
+                if (section) {
+                    reflowStaffRows(section);
+                    var done = section.querySelector('[data-cp-staff-section-done]');
+                    if (done && !done.hidden) {
+                        done.focus({ preventScroll: true });
+                    }
+                }
+                if (editButton) {
+                    editButton.focus({ preventScroll: true });
+                }
+                markDirty();
+            };
+            var message = 'Would you like to delete ' + name + '?';
+            if ('function' === typeof window.cpConfirmAction) {
+                window.cpConfirmAction({
+                    title: 'Delete Profile',
+                    message: message,
+                    confirmLabel: 'Delete',
+                    tone: 'danger',
+                    onConfirm: remove
+                });
+            } else if (window.confirm(message)) { // eslint-disable-line no-alert
+                remove();
             }
         }
 
         function handleStaffClick(event, block) {
-            var personEl = event.target.closest('[data-cp-staff-person]');
-            var list = block.querySelector('[data-cp-staff-list]');
+            var section = event.target.closest('[data-cp-staff-section]');
 
-            if (event.target.closest('[data-cp-staff-add]')) {
-                var added = createStaffPerson({});
-                if (added && list) {
-                    list.appendChild(added);
-                    var name = added.querySelector('[data-cp-staff-field="name"]');
-                    if (name) {
-                        name.focus();
+            if (event.target.closest('[data-cp-staff-section-menu]') && section) {
+                var panel = section.querySelector('[data-cp-staff-section-menu-panel]');
+                var toggle = section.querySelector('[data-cp-staff-section-menu]');
+                var willOpen = panel ? panel.hidden : false;
+                closeStaffSectionMenus();
+                if (panel && willOpen) {
+                    panel.hidden = false;
+                    toggle.setAttribute('aria-expanded', 'true');
+                    var firstItem = panel.querySelector('[role="menuitem"]');
+                    if (firstItem) {
+                        firstItem.focus({ preventScroll: true });
                     }
                 }
                 return true;
             }
-            if (!personEl) {
+
+            if (event.target.closest('[data-cp-staff-section-edit]') && section) {
+                setStaffSectionEditing(section, true);
+                var doneButton = section.querySelector('[data-cp-staff-section-done]');
+                if (doneButton) {
+                    doneButton.focus({ preventScroll: true });
+                }
+                return true;
+            }
+
+            if (event.target.closest('[data-cp-staff-section-done]') && section) {
+                setStaffSectionEditing(section, false);
+                var menuToggle = section.querySelector('[data-cp-staff-section-menu]');
+                if (menuToggle) {
+                    menuToggle.focus({ preventScroll: true });
+                }
+                return true;
+            }
+
+            if (event.target.closest('[data-cp-staff-add-profile]') && section) {
+                closeStaffSectionMenus();
+                var groupName = section.getAttribute('data-cp-staff-group');
+                var card = createStaffCard({
+                    name: '',
+                    position: '',
+                    group: groupName,
+                    alt: '',
+                    attachment_id: 0,
+                    bundled: ''
+                });
+                if (card) {
+                    var groupField = staffField(card, 'group');
+                    if (groupField) {
+                        groupField.value = groupName;
+                    }
+                    staffGridOf(section).appendChild(card);
+                    reflowStaffRows(section);
+                    openStaffModal(card, { isNew: true });
+                }
+                return true;
+            }
+
+            var cardEl = event.target.closest('[data-cp-staff-person]');
+            if (!cardEl) {
                 return false;
             }
-            if (event.target.closest('[data-cp-staff-select-portrait]')) {
-                openImagePicker(function (attachment) {
-                    var idField = personEl.querySelector('[data-cp-staff-field="attachment_id"]');
-                    if (idField) {
-                        idField.value = String(attachment.id);
-                        idField.setAttribute('data-preview-url', attachmentPreviewUrl(attachment, 'medium'));
-                    }
-                    refreshStaffPreview(personEl);
-                });
+            if (event.target.closest('[data-cp-staff-edit-card]')) {
+                openStaffModal(cardEl, { isNew: false });
                 return true;
             }
-            if (event.target.closest('[data-cp-staff-remove-portrait]')) {
-                var idField = personEl.querySelector('[data-cp-staff-field="attachment_id"]');
-                if (idField) {
-                    idField.value = '0';
-                    idField.removeAttribute('data-preview-url');
-                }
-                refreshStaffPreview(personEl);
+            if (event.target.closest('[data-cp-staff-delete-card]')) {
+                deleteStaffCard(cardEl);
                 return true;
             }
-            if (event.target.closest('[data-cp-staff-move-up]')) {
-                if (personEl.previousElementSibling) {
-                    list.insertBefore(personEl, personEl.previousElementSibling);
-                    event.target.closest('button').focus();
-                }
+            if (event.target.closest('[data-cp-staff-move-left]')) {
+                moveStaffCard(cardEl, -1);
                 return true;
             }
-            if (event.target.closest('[data-cp-staff-move-down]')) {
-                if (personEl.nextElementSibling) {
-                    list.insertBefore(personEl, personEl.nextElementSibling.nextElementSibling);
-                    event.target.closest('button').focus();
-                }
-                return true;
-            }
-            if (event.target.closest('[data-cp-staff-remove]')) {
-                personEl.remove();
+            if (event.target.closest('[data-cp-staff-move-right]')) {
+                moveStaffCard(cardEl, 1);
                 return true;
             }
             return false;
@@ -1085,7 +1607,7 @@
                 addToggle.focus();
                 return;
             }
-            var fullscreenBlock = blockList.querySelector('.cp-block-fullscreen');
+            var fullscreenBlock = form.querySelector('.cp-block-fullscreen');
             if (fullscreenBlock) {
                 event.preventDefault();
                 exitFullscreen(fullscreenBlock);
@@ -1101,9 +1623,9 @@
          * added blocks alike, so nothing needs re-wiring after DOM changes.
          * ---------------------------------------------------------------- */
 
-        blockList.addEventListener('click', function (event) {
+        form.addEventListener('click', function (event) {
             var block = event.target.closest('[data-cp-block]');
-            if (!block || block.parentNode !== blockList) {
+            if (!block || !isBlockContainer(block.parentNode)) {
                 return;
             }
             var button = event.target.closest('button');
@@ -1150,7 +1672,7 @@
            iframe, whose events never reach this document - keeps the normal
            browser/TinyMCE context menu. Shift+F10 / the Menu key on a
            focused toolbar button opens it too. */
-        blockList.addEventListener('contextmenu', function (event) {
+        form.addEventListener('contextmenu', function (event) {
             var chrome = event.target.closest('[data-cp-block-chrome]');
             var block = chrome ? chrome.closest('[data-cp-block]') : null;
             if (!block || block.classList.contains('cp-block-fullscreen')) {
@@ -1163,13 +1685,13 @@
                 : { x: event.clientX, y: event.clientY, returnFocus: block.querySelector('[data-cp-block-menu-toggle]') });
         });
 
-        blockList.addEventListener('input', function (event) {
+        form.addEventListener('input', function (event) {
             if (event.target.matches('[data-cp-field="label"]')) {
                 refreshButtonPreview(event.target.closest('[data-cp-block]'));
             }
         });
 
-        blockList.addEventListener('change', function (event) {
+        form.addEventListener('change', function (event) {
             var block = event.target.closest('[data-cp-block]');
             if (!block) {
                 return;
@@ -1179,11 +1701,11 @@
             } else if (event.target.matches('[data-cp-field="style"]')) {
                 refreshButtonPreview(block);
             } else if (event.target.matches('[data-cp-staff-field="bundled"]')) {
-                refreshStaffPreview(event.target.closest('[data-cp-staff-person]'));
+                refreshStaffCard(event.target.closest('[data-cp-staff-person]'));
             }
         });
 
-        blockList.addEventListener('focusin', function (event) {
+        form.addEventListener('focusin', function (event) {
             var block = event.target.closest('[data-cp-block]');
             if (block) {
                 setActiveBlock(block);
@@ -1193,7 +1715,7 @@
         /* ---- Drag to reorder (from the grip handle only, so text in the
            block's own fields stays selectable) ---- */
 
-        blockList.addEventListener('pointerdown', function (event) {
+        form.addEventListener('pointerdown', function (event) {
             var handle = event.target.closest('[data-cp-drag-handle]');
             if (handle) {
                 handle.closest('[data-cp-block]').setAttribute('draggable', 'true');
@@ -1208,7 +1730,7 @@
             }
         });
 
-        blockList.addEventListener('dragstart', function (event) {
+        form.addEventListener('dragstart', function (event) {
             var block = event.target.closest && event.target.closest('[data-cp-block]');
             if (!block || 'true' !== block.getAttribute('draggable')) {
                 return;
@@ -1231,27 +1753,27 @@
             }, 0);
         });
 
-        blockList.addEventListener('dragover', function (event) {
+        form.addEventListener('dragover', function (event) {
             if (!draggedBlock) {
                 return;
             }
             event.preventDefault();
             var target = event.target.closest && event.target.closest('[data-cp-block]');
-            if (!target || target === draggedBlock || target.parentNode !== blockList) {
+            if (!target || target === draggedBlock || !isBlockContainer(target.parentNode)) {
                 return;
             }
             var rect = target.getBoundingClientRect();
             var before = (event.clientY - rect.top) < rect.height / 2;
-            blockList.insertBefore(draggedBlock, before ? target : target.nextElementSibling);
+            target.parentNode.insertBefore(draggedBlock, before ? target : target.nextElementSibling);
         });
 
-        blockList.addEventListener('drop', function (event) {
+        form.addEventListener('drop', function (event) {
             if (draggedBlock) {
                 event.preventDefault();
             }
         });
 
-        blockList.addEventListener('dragend', function () {
+        form.addEventListener('dragend', function () {
             var block = draggedBlock;
             draggedBlock = null;
             form.classList.remove('cp-is-dragging-block');
@@ -1314,7 +1836,186 @@
             slugField.addEventListener('input', updatePermalinkPreview);
         }
 
-        /* ---- Init existing blocks + submit ---- */
+        /* ---- Page tabs (Staff pages: Page Details / Staff Grid) ---- */
+
+        var pageTabButtons = Array.prototype.slice.call(form.querySelectorAll('[data-cp-page-tab]'));
+        var pageTabPanels = Array.prototype.slice.call(form.querySelectorAll('[data-cp-page-panel]'));
+
+        function activatePageTab(name, focus) {
+            pageTabButtons.forEach(function (button) {
+                var active = button.getAttribute('data-cp-page-tab') === name;
+                button.classList.toggle('is-active', active);
+                button.setAttribute('aria-selected', active ? 'true' : 'false');
+                button.tabIndex = active ? 0 : -1;
+                if (active && focus) {
+                    button.focus({ preventScroll: true });
+                }
+            });
+            pageTabPanels.forEach(function (panel) {
+                panel.hidden = panel.getAttribute('data-cp-page-panel') !== name;
+            });
+        }
+
+        pageTabButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                activatePageTab(button.getAttribute('data-cp-page-tab'), false);
+            });
+            button.addEventListener('keydown', function (event) {
+                if ('ArrowRight' === event.key || 'ArrowLeft' === event.key) {
+                    event.preventDefault();
+                    var index = pageTabButtons.indexOf(button);
+                    var next = pageTabButtons[(index + ('ArrowRight' === event.key ? 1 : pageTabButtons.length - 1)) % pageTabButtons.length];
+                    activatePageTab(next.getAttribute('data-cp-page-tab'), true);
+                }
+            });
+        });
+
+        /* ---- Staff section menus + profile modal ---- */
+
+        document.addEventListener('pointerdown', function (event) {
+            if (!event.target.closest('[data-cp-staff-section-menu-wrap]')) {
+                closeStaffSectionMenus();
+            }
+        });
+
+        form.addEventListener('keydown', function (event) {
+            var item = event.target.closest('[data-cp-staff-section-menu] [role="menuitem"]');
+            if (!item) {
+                return;
+            }
+            var panel = item.closest('[data-cp-staff-section-menu]');
+            var items = Array.prototype.slice.call(panel.querySelectorAll('[role="menuitem"]'));
+            var index = items.indexOf(item);
+            var next = null;
+            if ('ArrowDown' === event.key) {
+                next = items[(index + 1) % items.length];
+            } else if ('ArrowUp' === event.key) {
+                next = items[(index - 1 + items.length) % items.length];
+            }
+            if (next) {
+                event.preventDefault();
+                next.focus({ preventScroll: true });
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if ('Escape' === event.key) {
+                closeStaffSectionMenus();
+            }
+        });
+
+        if (staffModalElement) {
+            ensureStaffModal();
+
+            var modalSelect = staffModalElement.querySelector('[data-cp-staff-modal-select]');
+            if (modalSelect) {
+                modalSelect.addEventListener('click', function () {
+                    if (!staffModalState) {
+                        return;
+                    }
+                    var card = staffModalState.card;
+                    openImagePicker(function (attachment) {
+                        var idField = staffField(card, 'attachment_id');
+                        if (idField) {
+                            idField.value = String(attachment.id);
+                            idField.setAttribute('data-preview-url', attachmentPreviewUrl(attachment, 'medium'));
+                        }
+                        refreshStaffCard(card);
+                        syncStaffModalPreview();
+                        markDirty();
+                    });
+                });
+            }
+
+            var modalRemove = staffModalElement.querySelector('[data-cp-staff-modal-remove]');
+            if (modalRemove) {
+                modalRemove.addEventListener('click', function () {
+                    if (!staffModalState) {
+                        return;
+                    }
+                    var card = staffModalState.card;
+                    var idField = staffField(card, 'attachment_id');
+                    if (idField) {
+                        idField.value = '0';
+                        idField.removeAttribute('data-preview-url');
+                    }
+                    refreshStaffCard(card);
+                    syncStaffModalPreview();
+                    markDirty();
+                });
+            }
+
+            var modalSave = staffModalElement.querySelector('[data-cp-staff-modal-save]');
+            if (modalSave) {
+                modalSave.addEventListener('click', saveStaffModal);
+            }
+
+            staffModalElement.addEventListener('keydown', function (event) {
+                if ('Enter' === event.key && event.target.matches('[data-cp-staff-modal-field="name"]')) {
+                    event.preventDefault();
+                    saveStaffModal();
+                }
+            });
+        }
+
+        /* ---- Staff drag reordering (within one section only) ---- */
+
+        form.addEventListener('dragstart', function (event) {
+            var card = event.target.closest('[data-cp-staff-person]');
+            if (!card || 'true' !== card.getAttribute('draggable')) {
+                return;
+            }
+            draggedStaffCard = card;
+            card.classList.add('is-dragging');
+            if (event.dataTransfer) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', '');
+            }
+        });
+
+        form.addEventListener('dragover', function (event) {
+            if (!draggedStaffCard) {
+                return;
+            }
+            var target = event.target.closest('[data-cp-staff-person]');
+            if (!target || target === draggedStaffCard || staffSectionOf(target) !== staffSectionOf(draggedStaffCard)) {
+                return;
+            }
+            event.preventDefault();
+            var rect = target.getBoundingClientRect();
+            var before = (event.clientX - rect.left) < rect.width / 2;
+            target.parentNode.insertBefore(draggedStaffCard, before ? target : target.nextSibling);
+        });
+
+        form.addEventListener('drop', function (event) {
+            if (draggedStaffCard) {
+                event.preventDefault();
+            }
+        });
+
+        form.addEventListener('dragend', function () {
+            if (!draggedStaffCard) {
+                return;
+            }
+            var card = draggedStaffCard;
+            draggedStaffCard = null;
+            card.classList.remove('is-dragging');
+            var section = staffSectionOf(card);
+            if (section) {
+                reflowStaffRows(section);
+            }
+            markDirty();
+        });
+
+        /* ---- Init existing staff sections ---- */
+
+        form.querySelectorAll('[data-cp-staff-section]').forEach(function (section) {
+            staffCardsIn(section).forEach(refreshStaffCard);
+            reflowStaffRows(section);
+            setStaffSectionEditing(section, false);
+        });
+
+        /* ---- Init existing blocks + dirty tracking + submit ---- */
 
         allBlocks().forEach(function (block) {
             initBlock(block);
@@ -1322,6 +2023,9 @@
             refreshButtonPreview(block);
         });
         refreshBlocks();
+
+        form.addEventListener('input', markDirty);
+        form.addEventListener('change', markDirty);
 
         form.addEventListener('submit', function () {
             serializeBlocks();

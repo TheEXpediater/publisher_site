@@ -280,3 +280,49 @@
     .cp-app .cp-toolbar-size-input { width: 36px; height: 30px; }
     .cp-app .cp-insert-menu { right: auto; left: 0; width: min(286px, calc(100vw - 60px)); }
 }
+
+/*
+ * Layout sizing correction for Edit/Create Article Details.
+ *
+ * Grid and flex children default to min-width:auto, so the left Details
+ * column could refuse to shrink and overflow into the sidebar (and push the
+ * page heading under the sticky top bar) at intermediate widths. Allowing
+ * every shell/child to shrink, and keeping borders inside their own width,
+ * fixes the overlap without changing the toolbar or the Create Article
+ * visual design.
+ */
+.cp-app .cp-create-article,
+.cp-app .cp-create-article .cp-create-form,
+.cp-app .cp-create-article .cp-create-head,
+.cp-app .cp-create-article .cp-create-head-text,
+.cp-app .cp-create-article .cp-create-tabs,
+.cp-app .cp-create-article .cp-create-panel,
+.cp-app .cp-create-article .cp-details-grid,
+.cp-app .cp-create-article .cp-details-main,
+.cp-app .cp-create-article .cp-details-side,
+.cp-app .cp-create-article .cp-side-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.cp-app .cp-create-article .cp-create-head {
+    flex-wrap: wrap;
+}
+
+.cp-app .cp-create-article .cp-create-head-text {
+    flex: 1 1 260px;
+}
+
+.cp-app .cp-create-article .cp-create-head-actions {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.cp-app .cp-create-article .cp-create-title-row h2 {
+    overflow-wrap: anywhere;
+}
+
+.cp-app .cp-create-article .cp-create-panel {
+    scroll-margin-top: 130px;
+}

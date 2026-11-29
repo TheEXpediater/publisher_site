@@ -79,3 +79,183 @@
 .cp-app .cp-menu-editor-list-inactive {
     margin-top: 8px;
 }
+
+/* ---------- Pages toolbar + visual page cards ---------- */
+
+.cp-app .cp-pages-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 16px 18px;
+    border: 1px solid rgba(228, 231, 236, .85);
+    border-radius: 14px;
+    background: var(--cp-surface);
+    box-shadow: var(--cp-shadow);
+}
+
+.cp-app .cp-pages-toolbar-meta strong {
+    display: block;
+    color: var(--cp-text);
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.cp-app .cp-pages-toolbar-meta span {
+    display: block;
+    margin-top: 3px;
+    color: var(--cp-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.cp-app .cp-pages-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 18px;
+    align-items: stretch;
+}
+
+.cp-app .cp-page-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid rgba(228, 231, 236, .9);
+    border-radius: 16px;
+    background: var(--cp-surface);
+    box-shadow: var(--cp-shadow);
+    transition: border-color .16s, box-shadow .16s, transform .16s;
+}
+
+.cp-app .cp-page-card:hover {
+    border-color: #c7d7fe;
+    box-shadow: 0 12px 28px rgba(16, 24, 40, .09);
+    transform: translateY(-2px);
+}
+
+.cp-app .cp-page-card-home {
+    border-color: #dbe4ff;
+    background: linear-gradient(180deg, #fbfcff, #fff 55%);
+}
+
+.cp-app .cp-page-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.cp-app .cp-page-card-icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    color: var(--cp-primary);
+    background: #f0f1ff;
+    font-size: 18px;
+}
+
+.cp-app .cp-page-card-title {
+    min-width: 0;
+    flex: 1;
+}
+
+.cp-app .cp-page-card-title h3 {
+    margin: 0;
+    color: var(--cp-text);
+    font-size: 16px;
+    font-weight: 750;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.cp-app .cp-page-card-title p {
+    margin: 3px 0 0;
+    overflow: hidden;
+    color: var(--cp-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cp-app .cp-page-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 16px 0;
+}
+
+.cp-app .cp-page-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border: 1px solid #eaecf0;
+    border-radius: 999px;
+    color: #475467;
+    background: #f9fafb;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.cp-app .cp-page-chip i {
+    font-size: 11px;
+}
+
+.cp-app .cp-page-chip-accent {
+    color: #3538cd;
+    border-color: #c7d7fe;
+    background: #eef4ff;
+}
+
+.cp-app .cp-page-chip-muted {
+    color: var(--cp-muted);
+    border-style: dashed;
+    font-weight: 600;
+}
+
+.cp-app .cp-page-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid #f0f1f3;
+}
+
+.cp-app .cp-page-card-actions-spacer {
+    flex: 1;
+}
+
+.cp-app .cp-page-card-actions .cp-icon-button {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #e4e7ec;
+    border-radius: 8px;
+    color: #475467;
+    background: #fff;
+    font-size: 13px;
+    transition: color .16s, border-color .16s, background .16s;
+}
+
+.cp-app .cp-page-card-actions .cp-icon-button:hover {
+    color: var(--cp-primary);
+    border-color: #b9baf5;
+    background: #f5f5ff;
+}
+
+@media (max-width: 700px) {
+    .cp-app .cp-pages-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cp-app .cp-pages-toolbar {
+        align-items: flex-start;
+    }
+}
