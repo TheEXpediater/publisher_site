@@ -132,6 +132,31 @@ foreach ($blocks as $block) {
                 </div>
             </div>
         </section>
+
+        <?php if ($has_staff_grid) : ?>
+            <?php
+            $staff_person_count = 0;
+            $staff_section_count = 0;
+            if (!empty($staff_blocks)) {
+                foreach ($staff_blocks as $staff_block) {
+                    if (isset($staff_block['people']) && is_array($staff_block['people'])) {
+                        $staff_person_count += count($staff_block['people']);
+                    }
+                }
+                $first_staff_people = isset($staff_blocks[0]['people']) && is_array($staff_blocks[0]['people']) ? $staff_blocks[0]['people'] : [];
+                $staff_section_count = count(cp_group_staff_members($first_staff_people));
+            }
+            ?>
+            <section class="cp-card cp-builder-staff-summary" data-cp-staff-summary>
+                <div class="cp-card-header">
+                    <div><span class="cp-section-number"><i class="bi bi-people" aria-hidden="true"></i></span><h3><?php esc_html_e('Staff Grid', 'client-portal'); ?></h3><p><?php esc_html_e('The publication staff exactly as visitors see them.', 'client-portal'); ?></p></div>
+                    <button type="button" class="btn btn-outline-primary" data-cp-open-staff-tab><i class="bi bi-pencil" aria-hidden="true"></i> <?php esc_html_e('Edit Staff Grid', 'client-portal'); ?></button>
+                </div>
+                <div class="cp-builder-section-body">
+                    <p class="form-text mb-0"><strong data-cp-staff-summary-count><?php echo esc_html($staff_person_count); ?></strong> <?php esc_html_e('profiles', 'client-portal'); ?> &middot; <strong><?php echo esc_html($staff_section_count); ?></strong> <?php esc_html_e('sections', 'client-portal'); ?></p>
+                </div>
+            </section>
+        <?php endif; ?>
     </div>
 
     <?php if ($has_staff_grid) : ?>
@@ -143,6 +168,7 @@ foreach ($blocks as $block) {
                         <h3><?php esc_html_e('Staff Grid', 'client-portal'); ?></h3>
                         <p><?php esc_html_e('The publication staff exactly as visitors see them. Changes are saved with the page.', 'client-portal'); ?></p>
                     </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-open-details-tab><i class="bi bi-arrow-left" aria-hidden="true"></i> <?php esc_html_e('Back to Page Details', 'client-portal'); ?></button>
                     <a class="cp-page-preview-link" href="<?php echo esc_url($page_data['permalink'] ?: cp_admin_url('cp-pages')); ?>" target="_blank" rel="noopener noreferrer">
                         <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Page', 'client-portal'); ?>
                     </a>

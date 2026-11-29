@@ -1,4 +1,4 @@
-Enterprise1979 Publisher Portal 3.14.0
+Enterprise1979 Publisher Portal 3.14.1
 
 WordPress owner account
 enterpriseenteng@gmail.com
@@ -323,3 +323,11 @@ Version 3.8.5 single-article alignment refinement:
 - Registers Tiptap's Color and BackgroundColor extensions in the shared editor bundle. The 3.13.0 colour and highlight palettes called setColor()/setBackgroundColor() commands that the bundle never installed, so picking a swatch raised "chain.setColor is not a function". Both palettes now apply, reset and persist colours and highlights.
 - The video URL popover now anchors to its own toolbar button instead of the current caret, so it always opens in the same place above the document.
 - No change to the editor markup, article storage format, inline style allowlists, permissions, nonces, save handlers, or the public article layout.
+
+3.14.1 Staff Grid editing and rearrangement
+- Replaces the nonfunctional Staff section Edit menu item with Rearrange, keeps Add Profile, and adds Delete Section.
+- Rearrangement mode enables card dragging within the same group, keeps Move Left/Move Right keyboard controls, shows a Rearrangement mode indicator and Done button, and preserves order in working state until Save.
+- Add Profile inserts exactly one blank card at the end of the selected group with an empty silhouette and opens the existing profile modal; Cancel removes the unsaved card.
+- The whole profile card is clickable to open its profile modal, with hover Edit control, drag guard to avoid opening after a drag, and delete control with name-specific confirmation.
+- Page Details, Content, and Staff Grid are separate cards; Staff Grid shows profile/section counts with an Edit Staff Grid action that opens the dedicated Staff Grid tab, plus a Back to Page Details control. Tabs preserve unsaved changes.
+- No changes to the 26 production Staff records, page IDs, public Staff design, Create Article editor, or unrelated modules.
