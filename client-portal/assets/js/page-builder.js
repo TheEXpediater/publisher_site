@@ -791,6 +791,11 @@
         var staffModalInstance = null;
         var staffModalState = null;
         var draggedStaffCard = null;
+        var staffDraggedAt = 0;
+
+        function staffJustDragged() {
+            return Date.now() - staffDraggedAt < 350;
+        }
 
         function staffSectionOf(card) {
             return card ? card.closest('[data-cp-staff-section]') : null;
@@ -908,6 +913,7 @@
                     image.alt = '';
                     image.loading = 'lazy';
                     image.decoding = 'async';
+                    image.draggable = false;
                     preview.appendChild(image);
                     preview.removeAttribute('data-empty');
                 } else {
@@ -1287,6 +1293,29 @@
             }
         }
 
+        function deleteStaffSection(section) {
+            if (!section) {
+                return;
+            }
+            var name = section.getAttribute('data-cp-staff-group') || 'Staff';
+            var remove = function () {
+                section.remove();
+                markDirty();
+            };
+            var message = 'Delete the ' + name + ' section and all profiles in it?';
+            if ('function' === typeof window.cpConfirmAction) {
+                window.cpConfirmAction({
+                    title: 'Delete Section',
+                    message: message,
+                    confirmLabel: 'Delete Section',
+                    tone: 'danger',
+                    onConfirm: remove
+                });
+            } else if (window.confirm(message)) { // eslint-disable-line no-alert
+                remove();
+            }
+        }
+
         function handleStaffClick(event, block) {
             var section = event.target.closest('[data-cp-staff-section]');
 
@@ -1306,12 +1335,19 @@
                 return true;
             }
 
-            if (event.target.closest('[data-cp-staff-section-edit]') && section) {
+            if (event.target.closest('[data-cp-staff-section-rearrange]') && section) {
+                closeStaffSectionMenus();
                 setStaffSectionEditing(section, true);
                 var doneButton = section.querySelector('[data-cp-staff-section-done]');
                 if (doneButton) {
                     doneButton.focus({ preventScroll: true });
                 }
+                return true;
+            }
+
+            if (event.target.closest('[data-cp-staff-section-delete]') && section) {
+                closeStaffSectionMenus();
+                deleteStaffSection(section);
                 return true;
             }
 
@@ -1340,6 +1376,7 @@
                     if (groupField) {
                         groupField.value = groupName;
                     }
+                    card.setAttribute('data-cp-staff-section-group', groupName);
                     staffGridOf(section).appendChild(card);
                     reflowStaffRows(section);
                     openStaffModal(card, { isNew: true });
@@ -1350,6 +1387,9 @@
             var cardEl = event.target.closest('[data-cp-staff-person]');
             if (!cardEl) {
                 return false;
+            }
+            if (staffJustDragged()) {
+                return true;
             }
             if (event.target.closest('[data-cp-staff-edit-card]')) {
                 openStaffModal(cardEl, { isNew: false });
@@ -1365,6 +1405,11 @@
             }
             if (event.target.closest('[data-cp-staff-move-right]')) {
                 moveStaffCard(cardEl, 1);
+                return true;
+            }
+            // Whole card clickable (excluding buttons and the drag handle).
+            if (!event.target.closest('button, [data-cp-staff-drag]')) {
+                openStaffModal(cardEl, { isNew: false });
                 return true;
             }
             return false;
@@ -1624,6 +1669,14 @@
          * ---------------------------------------------------------------- */
 
         form.addEventListener('click', function (event) {
+            if (event.target.closest('[data-cp-open-staff-tab]')) {
+                activatePageTab('staff', false);
+                return;
+            }
+            if (event.target.closest('[data-cp-open-details-tab]')) {
+                activatePageTab('details', false);
+                return;
+            }
             var block = event.target.closest('[data-cp-block]');
             if (!block || !isBlockContainer(block.parentNode)) {
                 return;
@@ -2004,6 +2057,7 @@
             if (section) {
                 reflowStaffRows(section);
             }
+            staffDraggedAt = Date.now();
             markDirty();
         });
 

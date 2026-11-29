@@ -635,11 +635,14 @@ function cp_render_page_staff_grid_editor_fields($block, $block_id)
                                 <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
                             </button>
                             <div class="cp-staff-section-menu" data-cp-staff-section-menu-panel role="menu" hidden>
-                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-section-edit>
-                                    <i class="bi bi-pencil" aria-hidden="true"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span>
+                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-section-rearrange>
+                                    <i class="bi bi-arrows-move" aria-hidden="true"></i><span><?php esc_html_e('Rearrange', 'client-portal'); ?></span>
                                 </button>
                                 <button type="button" role="menuitem" tabindex="-1" data-cp-staff-add-profile>
                                     <i class="bi bi-person-plus" aria-hidden="true"></i><span><?php esc_html_e('Add Profile', 'client-portal'); ?></span>
+                                </button>
+                                <button type="button" role="menuitem" tabindex="-1" class="is-danger" data-cp-staff-section-delete>
+                                    <i class="bi bi-trash" aria-hidden="true"></i><span><?php esc_html_e('Delete Section', 'client-portal'); ?></span>
                                 </button>
                             </div>
                         </div>
@@ -699,7 +702,7 @@ function cp_render_page_staff_member_editor($member, $index)
 
         <div class="cp-staff-person-media">
             <div class="cp-staff-person-art" data-cp-staff-portrait-preview<?php if (!$preview_url) : ?> data-empty<?php endif; ?>>
-                <?php if ($preview_url) : ?><img src="<?php echo esc_url($preview_url); ?>" alt="" loading="lazy" decoding="async"><?php else : ?><?php echo cp_render_staff_portrait_placeholder(); // Static trusted markup. ?><?php endif; ?>
+                <?php if ($preview_url) : ?><img src="<?php echo esc_url($preview_url); ?>" alt="" loading="lazy" decoding="async" draggable="false"><?php else : ?><?php echo cp_render_staff_portrait_placeholder(); // Static trusted markup. ?><?php endif; ?>
             </div>
             <button type="button" class="cp-staff-person-edit" data-cp-staff-edit-card aria-label="<?php echo esc_attr(sprintf(__('Edit %s', 'client-portal'), $display_name)); ?>">
                 <i class="bi bi-pencil" aria-hidden="true"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span>
