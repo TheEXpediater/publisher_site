@@ -1063,8 +1063,11 @@
             if (!target) {
                 return;
             }
-            var grid = staffGridOf(section);
-            grid.insertBefore(card, delta < 0 ? target : target.nextSibling);
+            // Cards live inside row wrappers, so reorder relative to the
+            // target card's own parent (the row), then let reflowStaffRows()
+            // rebuild the data-driven rows.
+            var row = target.parentNode;
+            row.insertBefore(card, delta < 0 ? target : target.nextSibling);
             reflowStaffRows(section);
             markDirty();
             var button = card.querySelector(delta < 0 ? '[data-cp-staff-move-left]' : '[data-cp-staff-move-right]');
@@ -1926,7 +1929,7 @@
         /* ---- Staff section menus + profile modal ---- */
 
         document.addEventListener('pointerdown', function (event) {
-            if (!event.target.closest('[data-cp-staff-section-menu-wrap]')) {
+            if (!event.target.closest('.cp-staff-section-menu-wrap')) {
                 closeStaffSectionMenus();
             }
         });
