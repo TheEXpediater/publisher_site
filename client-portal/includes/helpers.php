@@ -1230,7 +1230,11 @@ function cp_enqueue_admin_assets()
         // The Staff page's Page Content tab reuses the Create Article
         // Tiptap document editor and its toolbar/sheet styling.
         wp_enqueue_style('cp-article-create', cp_url('assets/css/article-create.css'), ['cp-style'], cp_asset_version('assets/css/article-create.css'));
-        wp_enqueue_style('cp-page-builder', cp_url('assets/css/page-builder.css'), ['cp-article-builder'], cp_asset_version('assets/css/page-builder.css'));
+        // The Rearrange Staff Sections modal reuses the About Us Navigation
+        // modal's own list/drag/move chrome (.cp-menu-editor-*).
+        wp_enqueue_style('cp-frontend-navigation', cp_url('assets/css/frontend-navigation.css'), ['cp-style'], cp_asset_version('assets/css/frontend-navigation.css'));
+        wp_enqueue_style('cp-category-menu-editor', cp_url('assets/css/category-menu-editor.css'), ['cp-frontend-navigation'], cp_asset_version('assets/css/category-menu-editor.css'));
+        wp_enqueue_style('cp-page-builder', cp_url('assets/css/page-builder.css'), ['cp-article-builder', 'cp-category-menu-editor'], cp_asset_version('assets/css/page-builder.css'));
         // Locally vendored Tiptap bundle (built from build/package.json), never a CDN.
         wp_enqueue_script('cp-create-editor', cp_url('assets/js/vendor/create-editor.js'), [], cp_asset_version('assets/js/vendor/create-editor.js'), true);
         wp_enqueue_script('cp-page-builder', cp_url('assets/js/page-builder.js'), ['cp-app', 'media-editor', 'wp-editor', 'cp-create-editor'], cp_asset_version('assets/js/page-builder.js'), true);

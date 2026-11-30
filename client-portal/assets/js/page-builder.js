@@ -43,6 +43,67 @@
             }
         }
 
+        function dismissPortalToast(toast) {
+            if (!toast || toast.dataset.cpToastDismissed) {
+                return;
+            }
+            toast.dataset.cpToastDismissed = '1';
+            toast.classList.add('cp-toast-hiding');
+            window.setTimeout(function () {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 180);
+        }
+
+        function showPortalToast(message, type) {
+            type = type || 'info';
+            var region = document.querySelector('.cp-toast-region');
+            if (!region) {
+                region = document.createElement('div');
+                region.className = 'cp-toast-region';
+                region.setAttribute('aria-label', 'Portal notifications');
+                (document.querySelector('.cp-app') || document.body).appendChild(region);
+            }
+            var toast = document.createElement('div');
+            toast.className = 'cp-toast cp-toast-' + type;
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            toast.setAttribute('aria-atomic', 'true');
+            toast.setAttribute('data-cp-toast', '');
+            toast.setAttribute('data-cp-toast-delay', '4000');
+            var icon = document.createElement('span');
+            icon.className = 'cp-toast-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            var iconClass = 'bi bi-info-circle-fill';
+            if ('success' === type) {
+                iconClass = 'bi bi-check-circle-fill';
+            } else if ('danger' === type) {
+                iconClass = 'bi bi-exclamation-triangle-fill';
+            } else if ('warning' === type) {
+                iconClass = 'bi bi-exclamation-circle-fill';
+            }
+            icon.innerHTML = '<i class="' + iconClass + '"></i>';
+            var msg = document.createElement('div');
+            msg.className = 'cp-toast-message';
+            msg.textContent = message;
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'cp-toast-close';
+            close.setAttribute('aria-label', 'Dismiss notification');
+            close.innerHTML = '<i class="bi bi-x" aria-hidden="true"></i>';
+            close.addEventListener('click', function () {
+                dismissPortalToast(toast);
+            });
+            toast.appendChild(icon);
+            toast.appendChild(msg);
+            toast.appendChild(close);
+            region.appendChild(toast);
+            window.setTimeout(function () {
+                dismissPortalToast(toast);
+            }, 4000);
+        }
+
         function text(key, fallback) {
             return strings[key] || fallback;
         }
@@ -406,6 +467,10 @@
 
             if ('staff_grid' === type) {
                 data.people = [];
+                data.sections = [];
+                block.querySelectorAll('[data-cp-staff-section]').forEach(function (section) {
+                    data.sections.push({ name: section.getAttribute('data-cp-staff-group') || 'Staff' });
+                });
                 block.querySelectorAll('[data-cp-staff-person]').forEach(function (personEl) {
                     var person = {};
                     personEl.querySelectorAll('[data-cp-staff-field]').forEach(function (field) {
@@ -434,10 +499,23 @@
             if ('image' === type) {
                 setImagePreview(block, parseInt(data.attachment_id, 10) > 0 ? (data._previewUrl || '') : '');
             }
-            if ('staff_grid' === type && Array.isArray(data.people)) {
-                data.people.forEach(function (person) {
-                    appendStaffPerson(block, person);
-                });
+            if ('staff_grid' === type) {
+                var staffEditor = block.querySelector('[data-cp-staff-editor]');
+                var sectionTemplate = document.querySelector('template[data-cp-staff-section-template]');
+                if (staffEditor && sectionTemplate && Array.isArray(data.sections) && data.sections.length) {
+                    staffEditor.querySelectorAll('[data-cp-staff-section]').forEach(function (section) {
+                        section.remove();
+                    });
+                    data.sections.forEach(function (section) {
+                        var name = (section && section.name) ? String(section.name) : (section ? String(section) : 'Staff');
+                        ensureStaffSection(block, name);
+                    });
+                }
+                if (Array.isArray(data.people)) {
+                    data.people.forEach(function (person) {
+                        appendStaffPerson(block, person);
+                    });
+                }
             }
             refreshDivider(block);
             refreshButtonPreview(block);
@@ -950,6 +1028,19 @@
            section chrome so newly added groups match the saved markup. */
         function ensureStaffSection(block, groupName) {
             var sections = staffSectionsIn(block);
+            var editor = block ? block.querySelector('[data-cp-staff-editor]') : null;
+            if (!sections.length && editor) {
+                var tmpl = document.querySelector('template[data-cp-staff-section-template]');
+                if (tmpl) {
+                    var holder = document.createElement('div');
+                    holder.innerHTML = tmpl.innerHTML;
+                    var created = holder.querySelector('[data-cp-staff-section]');
+                    if (created) {
+                        editor.appendChild(created);
+                        sections = [created];
+                    }
+                }
+            }
             var label = groupName || 'Staff';
             var emptySection = null;
             for (var i = 0; i < sections.length; i += 1) {
@@ -1363,6 +1454,7 @@
             if (event.target.closest('[data-cp-staff-section-rearrange]') && section) {
                 closeStaffSectionMenus();
                 setStaffSectionEditing(section, true);
+                showPortalToast('Rearrangement mode enabled. Drag profiles to change their order.', 'info');
                 var doneButton = section.querySelector('[data-cp-staff-section-done]');
                 if (doneButton) {
                     doneButton.focus({ preventScroll: true });
@@ -2545,6 +2637,14 @@
             return fallbackDocumentHtml();
         }
 
+        function readStaffSections() {
+            var sections = [];
+            form.querySelectorAll('[data-cp-staff-section]').forEach(function (section) {
+                sections.push({ name: section.getAttribute('data-cp-staff-group') || 'Staff' });
+            });
+            return sections;
+        }
+
         function readStaffPeople() {
             var people = [];
             form.querySelectorAll('[data-cp-staff-section]').forEach(function (section) {
@@ -2567,7 +2667,7 @@
 
         function serializeStaffPage() {
             var blocks = documentHtmlToBlocks(currentDocumentHtml());
-            blocks.push({ type: 'staff_grid', people: readStaffPeople() });
+            blocks.push({ type: 'staff_grid', sections: readStaffSections(), people: readStaffPeople() });
 
             var preserved = [];
             try {
@@ -2661,6 +2761,7 @@
             reflowStaffRows(section);
             updateStaffCounts();
             markDirty();
+            section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             sectionModal.hide();
             if (menu) {
                 menu.focus({ preventScroll: true });
@@ -2680,6 +2781,165 @@
                         addStaffSection();
                     }
                 });
+            }
+        }
+
+        /* ---- Rearrange Staff Sections modal (whole sections) ---- */
+
+        var rearrangeSectionsModalElement = document.getElementById('cp-staff-rearrange-sections-modal');
+        var rearrangeSectionsModal = rearrangeSectionsModalElement && window.bootstrap && window.bootstrap.Modal
+            ? window.bootstrap.Modal.getOrCreateInstance(rearrangeSectionsModalElement)
+            : null;
+        var rearrangeSectionsList = rearrangeSectionsModalElement ? rearrangeSectionsModalElement.querySelector('[data-cp-staff-rearrange-list]') : null;
+        var rearrangeSectionsEmpty = rearrangeSectionsModalElement ? rearrangeSectionsModalElement.querySelector('[data-cp-staff-rearrange-empty]') : null;
+        var rearrangeSectionsApply = rearrangeSectionsModalElement ? rearrangeSectionsModalElement.querySelector('[data-cp-staff-rearrange-apply]') : null;
+        var pendingSectionOrder = [];
+        var draggedSection = null;
+
+        function movePendingSection(fromIndex, toIndex) {
+            if (toIndex < 0 || toIndex >= pendingSectionOrder.length || fromIndex === toIndex) {
+                return;
+            }
+            var moved = pendingSectionOrder.splice(fromIndex, 1)[0];
+            pendingSectionOrder.splice(toIndex, 0, moved);
+            renderRearrangeSectionsList();
+        }
+
+        function renderRearrangeSectionsList() {
+            if (!rearrangeSectionsList) {
+                return;
+            }
+            rearrangeSectionsList.innerHTML = '';
+            if (!pendingSectionOrder.length) {
+                if (rearrangeSectionsEmpty) {
+                    rearrangeSectionsEmpty.hidden = false;
+                }
+                return;
+            }
+            if (rearrangeSectionsEmpty) {
+                rearrangeSectionsEmpty.hidden = true;
+            }
+            pendingSectionOrder.forEach(function (section, index) {
+                var name = section.getAttribute('data-cp-staff-group') || 'Staff';
+                var item = document.createElement('li');
+                item.className = 'cp-menu-editor-item';
+                item.draggable = true;
+                item.setAttribute('data-section-index', String(index));
+
+                var handle = document.createElement('span');
+                handle.className = 'cp-menu-editor-drag-handle';
+                handle.setAttribute('aria-hidden', 'true');
+                handle.innerHTML = '<i class="bi bi-grip-vertical"></i>';
+
+                var label = document.createElement('span');
+                label.className = 'cp-menu-editor-item-name';
+                label.textContent = name;
+
+                var count = document.createElement('span');
+                count.className = 'cp-menu-editor-item-badge';
+                count.textContent = staffCardsIn(section).length + ' profiles';
+
+                var controls = document.createElement('span');
+                controls.className = 'cp-menu-editor-item-controls';
+
+                var upButton = document.createElement('button');
+                upButton.type = 'button';
+                upButton.className = 'cp-menu-editor-move-btn';
+                upButton.setAttribute('aria-label', 'Move ' + name + ' up');
+                upButton.innerHTML = '<i class="bi bi-arrow-up" aria-hidden="true"></i>';
+                upButton.disabled = 0 === index;
+                upButton.addEventListener('click', function () {
+                    movePendingSection(index, index - 1);
+                });
+
+                var downButton = document.createElement('button');
+                downButton.type = 'button';
+                downButton.className = 'cp-menu-editor-move-btn';
+                downButton.setAttribute('aria-label', 'Move ' + name + ' down');
+                downButton.innerHTML = '<i class="bi bi-arrow-down" aria-hidden="true"></i>';
+                downButton.disabled = index === pendingSectionOrder.length - 1;
+                downButton.addEventListener('click', function () {
+                    movePendingSection(index, index + 1);
+                });
+
+                controls.appendChild(upButton);
+                controls.appendChild(downButton);
+
+                item.appendChild(handle);
+                item.appendChild(label);
+                item.appendChild(count);
+                item.appendChild(controls);
+
+                item.addEventListener('dragstart', function () {
+                    draggedSection = section;
+                    item.classList.add('is-dragging');
+                });
+                item.addEventListener('dragend', function () {
+                    draggedSection = null;
+                    item.classList.remove('is-dragging');
+                    rearrangeSectionsList.querySelectorAll('.drag-over').forEach(function (el) {
+                        el.classList.remove('drag-over');
+                    });
+                });
+                item.addEventListener('dragover', function (event) {
+                    event.preventDefault();
+                    item.classList.add('drag-over');
+                });
+                item.addEventListener('dragleave', function () {
+                    item.classList.remove('drag-over');
+                });
+                item.addEventListener('drop', function (event) {
+                    event.preventDefault();
+                    item.classList.remove('drag-over');
+                    if (!draggedSection || draggedSection === section) {
+                        return;
+                    }
+                    var fromIndex = pendingSectionOrder.indexOf(draggedSection);
+                    var toIndex = pendingSectionOrder.indexOf(section);
+                    if (fromIndex > -1 && toIndex > -1) {
+                        movePendingSection(fromIndex, toIndex);
+                    }
+                });
+
+                rearrangeSectionsList.appendChild(item);
+            });
+        }
+
+        function populateRearrangeSectionsModal() {
+            pendingSectionOrder = Array.prototype.slice.call(form.querySelectorAll('[data-cp-staff-section]'));
+            renderRearrangeSectionsList();
+        }
+
+        function applyRearrangeSectionsOrder() {
+            var editor = form.querySelector('[data-cp-staff-editor]');
+            if (!editor) {
+                if (rearrangeSectionsModal) {
+                    rearrangeSectionsModal.hide();
+                }
+                return;
+            }
+            // Re-parent the actual section elements so each section keeps its
+            // cards and internal order; never rebuild from names.
+            pendingSectionOrder.forEach(function (section) {
+                editor.appendChild(section);
+            });
+            updateStaffCounts();
+            markDirty();
+            if (rearrangeSectionsModal) {
+                rearrangeSectionsModal.hide();
+            }
+        }
+
+        if (rearrangeSectionsModalElement) {
+            rearrangeSectionsModalElement.addEventListener('show.bs.modal', populateRearrangeSectionsModal);
+            rearrangeSectionsModalElement.addEventListener('hidden.bs.modal', function () {
+                pendingSectionOrder = [];
+                if (rearrangeSectionsList) {
+                    rearrangeSectionsList.innerHTML = '';
+                }
+            });
+            if (rearrangeSectionsApply) {
+                rearrangeSectionsApply.addEventListener('click', applyRearrangeSectionsOrder);
             }
         }
 

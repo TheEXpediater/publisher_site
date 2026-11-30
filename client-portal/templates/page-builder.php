@@ -29,12 +29,16 @@ foreach ($blocks as $block) {
 }
 
 $staff_people = [];
+$staff_sections = [];
 foreach ($staff_blocks as $staff_block) {
     if (isset($staff_block['people']) && is_array($staff_block['people'])) {
         $staff_people = array_merge($staff_people, $staff_block['people']);
     }
+    if (isset($staff_block['sections']) && is_array($staff_block['sections'])) {
+        $staff_sections = array_merge($staff_sections, $staff_block['sections']);
+    }
 }
-$staff_groups = cp_group_staff_members($staff_people);
+$staff_groups = cp_group_staff_members_with_sections($staff_people, $staff_sections);
 $staff_section_count = count($staff_groups);
 $staff_person_count = count($staff_people);
 
@@ -255,16 +259,26 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
                         <button type="button" class="btn btn-primary" data-cp-add-section>
                             <i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Add Section', 'client-portal'); ?>
                         </button>
-                        <a class="cp-page-preview-link" href="<?php echo esc_url($page_data['permalink'] ?: cp_admin_url('cp-pages')); ?>" target="_blank" rel="noopener noreferrer">
-                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Page', 'client-portal'); ?>
-                        </a>
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-outline-secondary cp-icon-only-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="<?php esc_attr_e('Staff Grid settings', 'client-portal'); ?>" title="<?php esc_attr_e('Staff Grid settings', 'client-portal'); ?>">
+                                <i class="bi bi-gear-fill" aria-hidden="true"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="<?php echo esc_url($page_data['permalink'] ?: cp_admin_url('cp-pages')); ?>" target="_blank" rel="noopener noreferrer">
+                                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Page', 'client-portal'); ?>
+                                    </a>
+                                </li>
+                                <li>
+                                    <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#cp-staff-rearrange-sections-modal">
+                                        <i class="bi bi-arrows-move" aria-hidden="true"></i> <?php esc_html_e('Rearrange Sections', 'client-portal'); ?>
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
                 <div class="cp-builder-section-body">
-                    <p class="cp-staff-editor-help">
-                        <i class="bi bi-info-circle" aria-hidden="true"></i>
-                        <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to rearrange its profiles, add a profile, or delete the whole section.', 'client-portal'); ?>
-                    </p>
                     <div data-cp-block data-cp-staff-block data-block-type="staff_grid">
                         <div class="cp-staff-editor" data-cp-staff-editor>
                             <?php foreach ($staff_groups as $group_label => $members) : ?>
@@ -272,6 +286,12 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
                             <?php endforeach; ?>
                             <p class="cp-staff-editor-empty" data-cp-staff-empty<?php if ($staff_section_count > 0) : ?> hidden<?php endif; ?>><?php esc_html_e('This staff grid has no sections yet. Choose Add Section to begin.', 'client-portal'); ?></p>
                         </div>
+                    </div>
+                    <div class="cp-staff-add-section-bottom" data-cp-staff-add-section-bottom>
+                        <hr class="cp-staff-add-section-divider">
+                        <button type="button" class="cp-staff-add-section-plus" data-cp-add-section aria-label="<?php esc_attr_e('Add Section', 'client-portal'); ?>" title="<?php esc_attr_e('Add Section', 'client-portal'); ?>">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        </button>
                     </div>
                 </div>
             </section>
@@ -366,6 +386,29 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button>
                 <button type="button" class="btn btn-primary" data-cp-staff-section-create><i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Add Section', 'client-portal'); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade cp-modal cp-staff-rearrange-sections-modal" id="cp-staff-rearrange-sections-modal" tabindex="-1" aria-labelledby="cp-staff-rearrange-sections-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <p class="cp-eyebrow mb-1"><?php esc_html_e('Staff Grid', 'client-portal'); ?></p>
+                    <h2 class="modal-title" id="cp-staff-rearrange-sections-modal-title"><?php esc_html_e('Rearrange Staff Sections', 'client-portal'); ?></h2>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button>
+            </div>
+            <div class="modal-body">
+                <p class="cp-menu-editor-body-help"><?php esc_html_e('Drag the sections to change the order in which they appear on the Staff page.', 'client-portal'); ?></p>
+                <ul class="cp-menu-editor-list" data-cp-staff-rearrange-list role="list"></ul>
+                <p class="cp-menu-editor-empty" data-cp-staff-rearrange-empty hidden><?php esc_html_e('No sections yet.', 'client-portal'); ?></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button>
+                <button type="button" class="btn btn-primary" data-cp-staff-rearrange-apply><i class="bi bi-check-lg" aria-hidden="true"></i> <?php esc_html_e('Apply Order', 'client-portal'); ?></button>
             </div>
         </div>
     </div>

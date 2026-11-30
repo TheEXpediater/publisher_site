@@ -1071,6 +1071,54 @@ body.cp-builder-fullscreen-open #wp-link-wrap { z-index: 200100 !important; }
     margin-top: 10px;
 }
 
+.cp-app .cp-staff-add-section-bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+}
+
+.cp-app .cp-staff-add-section-divider {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-top: 1px solid #e4e7ec;
+}
+
+.cp-app .cp-staff-add-section-plus {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d0d5dd;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #475467;
+    font-size: 16px;
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.cp-app .cp-staff-add-section-plus:hover,
+.cp-app .cp-staff-add-section-plus:focus-visible {
+    border-color: var(--cp-primary, #000029);
+    color: var(--cp-primary, #000029);
+    box-shadow: 0 0 0 3px rgba(0, 0, 41, .12);
+    outline: none;
+}
+
+.cp-app .cp-staff-tab-tools .cp-icon-only-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
     .cp-app .cp-page-content-document .cp-doc-sheet {
         padding: 26px 20px;

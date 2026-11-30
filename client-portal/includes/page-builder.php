@@ -275,10 +275,42 @@ function cp_sanitize_page_blocks($blocks, $require_content = true)
                 }
                 $sanitized_people[] = $clean_member;
             }
-            if ($require_content && empty($sanitized_people)) {
+
+            // Section definitions are stored separately from the profiles so
+            // an empty section survives a save even though it has no person
+            // record carrying its name. Names are de-duplicated
+            // case-insensitively and capped like the profile list.
+            $sections = isset($block['sections']) && is_array($block['sections']) ? $block['sections'] : [];
+            $sanitized_sections = [];
+            $seen_sections = [];
+            foreach ($sections as $section) {
+                if (count($sanitized_sections) >= 40) {
+                    break;
+                }
+                $name = is_array($section)
+                    ? (isset($section['name']) ? sanitize_text_field((string) $section['name']) : '')
+                    : sanitize_text_field((string) $section);
+                $name = trim($name);
+                if ('' === $name) {
+                    continue;
+                }
+                $key = strtolower($name);
+                if (isset($seen_sections[$key])) {
+                    continue;
+                }
+                $seen_sections[$key] = true;
+                $sanitized_sections[] = ['name' => $name];
+            }
+
+            if ($require_content && empty($sanitized_people) && empty($sanitized_sections)) {
                 return cp_article_block_error(sprintf(__('Staff Grid block %d needs at least one person.', 'client-portal'), $index + 1));
             }
-            $sanitized[] = ['type' => 'staff_grid', 'people' => $sanitized_people];
+
+            $sanitized_staff = ['type' => 'staff_grid', 'people' => $sanitized_people];
+            if (!empty($sanitized_sections)) {
+                $sanitized_staff['sections'] = $sanitized_sections;
+            }
+            $sanitized[] = $sanitized_staff;
             continue;
         }
 
@@ -676,6 +708,51 @@ function cp_group_staff_members($people)
 }
 
 /**
+ * Ordered Staff sections honoring an explicit saved `sections` list (name +
+ * order, including empty sections) while still deriving any section that only
+ * exists through a person's `group` value. Legacy blocks without `sections`
+ * fall back to the first-appearance grouping above, so older data loads
+ * unchanged.
+ */
+function cp_group_staff_members_with_sections($people, $sections)
+{
+    $people = is_array($people) ? $people : [];
+    $sections = is_array($sections) ? $sections : [];
+    $groups = [];
+
+    foreach ($sections as $section) {
+        $name = is_array($section)
+            ? (isset($section['name']) ? trim((string) $section['name']) : '')
+            : trim((string) $section);
+        if ('' === $name) {
+            continue;
+        }
+        if (!isset($groups[$name])) {
+            $groups[$name] = [];
+        }
+    }
+
+    foreach ($people as $member) {
+        if (!is_array($member)) {
+            continue;
+        }
+        $group = isset($member['group']) && '' !== trim((string) $member['group'])
+            ? (string) $member['group']
+            : __('Staff', 'client-portal');
+        if (!isset($groups[$group])) {
+            $groups[$group] = [];
+        }
+        $groups[$group][] = $member;
+    }
+
+    if (empty($groups)) {
+        $groups[__('Staff', 'client-portal')] = [];
+    }
+
+    return $groups;
+}
+
+/**
  * One Staff Grid section in the editor: its heading (with profile count),
  * three-dot section menu, and its card rows. Shared by saved sections and by
  * the client-side <template> used for "Add Section", so a new section is
@@ -753,13 +830,10 @@ function cp_render_staff_section_editor($group_label, $members = [])
 function cp_render_page_staff_grid_editor_fields($block, $block_id)
 {
     $people = isset($block['people']) && is_array($block['people']) ? $block['people'] : [];
-    $groups = cp_group_staff_members($people);
+    $sections = isset($block['sections']) && is_array($block['sections']) ? $block['sections'] : [];
+    $groups = cp_group_staff_members_with_sections($people, $sections);
     ?>
     <div class="cp-staff-editor" data-cp-staff-editor>
-        <p class="cp-staff-editor-help">
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to rearrange, add a profile, or delete the section.', 'client-portal'); ?>
-        </p>
         <?php foreach ($groups as $group_label => $members) : ?>
             <?php echo cp_render_staff_section_editor($group_label, $members); // Escaped inside the renderer. ?>
         <?php endforeach; ?>
@@ -931,20 +1005,14 @@ function cp_render_staff_grid_block($block)
         return '';
     }
 
-    $groups = [];
-    $group_order = [];
-    foreach ($people as $member) {
-        $group = isset($member['group']) && '' !== $member['group'] ? $member['group'] : __('Staff', 'client-portal');
-        if (!isset($groups[$group])) {
-            $groups[$group] = [];
-            $group_order[] = $group;
-        }
-        $groups[$group][] = $member;
-    }
+    $groups = cp_group_staff_members_with_sections(
+        $people,
+        isset($block['sections']) && is_array($block['sections']) ? $block['sections'] : []
+    );
 
     $html = '<div class="cp-staff-grid">';
-    foreach ($group_order as $group) {
-        $html .= cp_render_staff_section($group, $groups[$group]);
+    foreach ($groups as $group => $members) {
+        $html .= cp_render_staff_section($group, $members);
     }
     $html .= '</div>';
 

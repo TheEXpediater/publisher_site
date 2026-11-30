@@ -347,3 +347,11 @@ Version 3.8.5 single-article alignment refinement:
 - The X is now always rendered and always visible on every saved and new profile card in every section, with no Rearrange step required, while drag handles and Move Left/Right stay tied to Rearrangement mode.
 - X keeps its name-specific aria-label and title (updated on rename), stops event propagation, and deletes only that profile after confirmation; the removal persists only on Save Changes and never deletes the media attachment.
 - No changes to page content, the 26 production Staff records, public Staff layout, Pages Manager, article editor, or login security.
+
+3.16.0 Staff Grid header, section insertion, and section ordering
+- Removes the permanent Staff Grid information bar above the sections; the guidance now appears only as a temporary portal toast when an individual section's Rearrange action enters rearrangement mode (auto-dismissed after four seconds).
+- Replaces the standalone View Page link with a compact settings gear dropdown containing View Page (the real permalink, new tab) and Rearrange Sections.
+- Adds a bottom-centered circular plus control below the final section; it and the header Add Section button open the same Add Staff Section modal, and a created section scrolls into view.
+- Adds a Rearrange Staff Sections modal modeled on the About Us Navigation modal (drag rows plus accessible Up/Down) that reorders whole sections without touching profiles inside them; the order is applied to the editor and persists only through Save Changes.
+- Stores an explicit Staff Grid `sections` list alongside `people` so an empty section survives Save Changes; legacy data without `sections` still derives the list from profile groups in their existing order.
+- Preserves all 26 production profiles, their always-visible X delete controls, profile rearrangement, Add/Delete Section, the three-tab editor, Tiptap Page Content, and the Pages Manager table.
