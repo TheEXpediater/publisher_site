@@ -352,6 +352,82 @@ function cp_save_page_blocks($post_id, $blocks)
     update_post_meta($post_id, CP_PAGE_BLOCKS_META, $blocks);
 }
 
+/**
+ * The Staff page's Page Content tab edits one continuous Tiptap document
+ * instead of separate Heading/Rich Text blocks (CLAUDE.md 33). This rebuilds
+ * that document's initial HTML from the stored Heading/Rich Text blocks -
+ * existing formatting, links and lists are kept as-is, never re-fabricated.
+ *
+ * Alignment is normally stored as the cp-align-* class on a paragraph; the
+ * Tiptap TextAlign extension reads `style="text-align: ..."` instead, so the
+ * class is translated here (presentation only - the saved HTML is still
+ * passed through the existing sanitizers).
+ */
+function cp_page_content_document_html($blocks)
+{
+    $html = '';
+    foreach (is_array($blocks) ? $blocks : [] as $block) {
+        if (!is_array($block) || !isset($block['type'])) {
+            continue;
+        }
+
+        if ('heading' === $block['type']) {
+            $level = max(1, min(6, absint(isset($block['level']) ? $block['level'] : 2)));
+            $content = wp_kses_post(isset($block['content']) ? $block['content'] : '');
+            $align = isset($block['align']) && in_array($block['align'], ['left', 'center', 'right'], true) ? $block['align'] : '';
+            $style = '' !== $align ? ' style="text-align: ' . esc_attr($align) . '"' : '';
+            $html .= '<h' . $level . $style . '>' . $content . '</h' . $level . '>';
+            continue;
+        }
+
+        if ('richtext' === $block['type']) {
+            $content = wp_kses_post(isset($block['content']) ? $block['content'] : '');
+            $content = preg_replace_callback(
+                '/<(p|h[1-6])\b([^>]*)>/i',
+                static function ($matches) {
+                    $attributes = $matches[2];
+                    if (!preg_match('/\bclass\s*=\s*"([^"]*\bcp-align-(left|center|right)\b[^"]*)"/i', $attributes, $class_match)) {
+                        return $matches[0];
+                    }
+                    $align = strtolower($class_match[2]);
+                    $attributes = preg_replace('/\s*class\s*=\s*"[^"]*\bcp-align-(?:left|center|right)\b[^"]*"/i', '', $attributes);
+                    $attributes = preg_replace('/\s*class\s*=\s*"\s*"/i', '', $attributes);
+                    if (!preg_match('/\bstyle\s*=/i', $attributes)) {
+                        $attributes .= ' style="text-align: ' . $align . '"';
+                    }
+                    return '<' . $matches[1] . $attributes . '>';
+                },
+                $content
+            );
+            $html .= $content;
+        }
+    }
+
+    return trim((string) $html);
+}
+
+/**
+ * Every block that the Staff page's Tiptap document does not own (images,
+ * buttons, dividers - and anything else added later). They are kept as-is in
+ * a hidden field and re-appended after the document blocks on save, so the
+ * single-document editor can never silently drop non-text content.
+ */
+function cp_page_preserved_blocks($blocks)
+{
+    $preserved = [];
+    foreach (is_array($blocks) ? $blocks : [] as $block) {
+        if (!is_array($block) || !isset($block['type'])) {
+            continue;
+        }
+        if (in_array($block['type'], ['heading', 'richtext', 'staff_grid'], true)) {
+            continue;
+        }
+        $preserved[] = $block;
+    }
+
+    return $preserved;
+}
+
 /* -------------------------------------------------------------------- */
 /* Admin block editor rendering                                          */
 /* -------------------------------------------------------------------- */
@@ -600,6 +676,71 @@ function cp_group_staff_members($people)
 }
 
 /**
+ * One Staff Grid section in the editor: its heading (with profile count),
+ * three-dot section menu, and its card rows. Shared by saved sections and by
+ * the client-side <template> used for "Add Section", so a new section is
+ * identical in markup to an existing one.
+ */
+function cp_render_staff_section_editor($group_label, $members = [])
+{
+    $group_label = trim((string) $group_label);
+    if ('' === $group_label) {
+        $group_label = __('Staff', 'client-portal');
+    }
+    $members = is_array($members) ? array_values($members) : [];
+    $options_label = sprintf(__('Options for %s', 'client-portal'), $group_label);
+    ob_start();
+    ?>
+    <section class="cp-staff-section-editor" data-cp-staff-section data-cp-staff-group="<?php echo esc_attr($group_label); ?>">
+        <div class="cp-staff-section-editor-head">
+            <div class="cp-staff-section-editor-title">
+                <h4><?php echo esc_html($group_label); ?></h4>
+                <span class="cp-staff-section-editor-count" data-cp-staff-count><?php echo esc_html(number_format_i18n(count($members))); ?></span>
+            </div>
+            <div class="cp-staff-section-editor-tools">
+                <button type="button" class="cp-staff-section-done" data-cp-staff-section-done hidden>
+                    <i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Done', 'client-portal'); ?>
+                </button>
+                <div class="cp-staff-section-menu-wrap">
+                    <button type="button" class="cp-staff-section-menu-toggle" data-cp-staff-section-menu aria-haspopup="menu" aria-expanded="false" aria-label="<?php echo esc_attr($options_label); ?>" title="<?php esc_attr_e('Section options', 'client-portal'); ?>">
+                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                    </button>
+                    <div class="cp-staff-section-menu" data-cp-staff-section-menu-panel role="menu" hidden>
+                        <button type="button" role="menuitem" tabindex="-1" data-cp-staff-section-rearrange>
+                            <i class="bi bi-arrows-move" aria-hidden="true"></i><span><?php esc_html_e('Rearrange', 'client-portal'); ?></span>
+                        </button>
+                        <button type="button" role="menuitem" tabindex="-1" data-cp-staff-add-profile>
+                            <i class="bi bi-person-plus" aria-hidden="true"></i><span><?php esc_html_e('Add Profile', 'client-portal'); ?></span>
+                        </button>
+                        <button type="button" role="menuitem" tabindex="-1" class="is-danger" data-cp-staff-section-delete>
+                            <i class="bi bi-trash" aria-hidden="true"></i><span><?php esc_html_e('Delete Section', 'client-portal'); ?></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <hr class="cp-staff-section-editor-divider">
+        <div class="cp-staff-section-editor-grid" data-cp-staff-grid>
+            <?php
+            $chunks = array_chunk($members, 6);
+            foreach ($chunks as $chunk_index => $chunk) :
+                $row_size = count($chunk);
+                $row_classes = ['cp-staff-admin-row', 'cp-staff-admin-row-' . $row_size];
+                if ($chunk_index === count($chunks) - 1 && $row_size < 6) {
+                    $row_classes[] = 'cp-staff-admin-row-partial';
+                }
+                ?>
+                <div class="<?php echo esc_attr(implode(' ', $row_classes)); ?>" data-cp-staff-row>
+                    <?php foreach ($chunk as $member) : cp_render_page_staff_member_editor($member, 0); endforeach; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php
+    return (string) ob_get_clean();
+}
+
+/**
  * The visual Staff Grid editor: one full-width section per Staff group, with
  * a heading, divider, and a card row per group - the same composition the
  * public Staff page renders (includes/page-builder.php
@@ -617,54 +758,10 @@ function cp_render_page_staff_grid_editor_fields($block, $block_id)
     <div class="cp-staff-editor" data-cp-staff-editor>
         <p class="cp-staff-editor-help">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to edit its arrangement or add a profile.', 'client-portal'); ?>
+            <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to rearrange, add a profile, or delete the section.', 'client-portal'); ?>
         </p>
         <?php foreach ($groups as $group_label => $members) : ?>
-            <section class="cp-staff-section-editor" data-cp-staff-section data-cp-staff-group="<?php echo esc_attr($group_label); ?>">
-                <div class="cp-staff-section-editor-head">
-                    <div class="cp-staff-section-editor-title">
-                        <h4><?php echo esc_html($group_label); ?></h4>
-                        <span class="cp-staff-section-editor-count" data-cp-staff-count><?php echo esc_html(number_format_i18n(count($members))); ?></span>
-                    </div>
-                    <div class="cp-staff-section-editor-tools">
-                        <button type="button" class="cp-staff-section-done" data-cp-staff-section-done hidden>
-                            <i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Done', 'client-portal'); ?>
-                        </button>
-                        <div class="cp-staff-section-menu-wrap">
-                            <button type="button" class="cp-staff-section-menu-toggle" data-cp-staff-section-menu aria-haspopup="menu" aria-expanded="false" aria-label="<?php echo esc_attr(sprintf(__('Options for %s', 'client-portal'), $group_label)); ?>" title="<?php esc_attr_e('Section options', 'client-portal'); ?>">
-                                <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
-                            </button>
-                            <div class="cp-staff-section-menu" data-cp-staff-section-menu-panel role="menu" hidden>
-                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-section-rearrange>
-                                    <i class="bi bi-arrows-move" aria-hidden="true"></i><span><?php esc_html_e('Rearrange', 'client-portal'); ?></span>
-                                </button>
-                                <button type="button" role="menuitem" tabindex="-1" data-cp-staff-add-profile>
-                                    <i class="bi bi-person-plus" aria-hidden="true"></i><span><?php esc_html_e('Add Profile', 'client-portal'); ?></span>
-                                </button>
-                                <button type="button" role="menuitem" tabindex="-1" class="is-danger" data-cp-staff-section-delete>
-                                    <i class="bi bi-trash" aria-hidden="true"></i><span><?php esc_html_e('Delete Section', 'client-portal'); ?></span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <hr class="cp-staff-section-editor-divider">
-                <div class="cp-staff-section-editor-grid" data-cp-staff-grid>
-                    <?php
-                    $chunks = array_chunk($members, 6);
-                    foreach ($chunks as $chunk_index => $chunk) :
-                        $row_size = count($chunk);
-                        $row_classes = ['cp-staff-admin-row', 'cp-staff-admin-row-' . $row_size];
-                        if ($chunk_index === count($chunks) - 1 && $row_size < 6) {
-                            $row_classes[] = 'cp-staff-admin-row-partial';
-                        }
-                        ?>
-                        <div class="<?php echo esc_attr(implode(' ', $row_classes)); ?>" data-cp-staff-row>
-                            <?php foreach ($chunk as $member) : cp_render_page_staff_member_editor($member, 0); endforeach; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </section>
+            <?php echo cp_render_staff_section_editor($group_label, $members); // Escaped inside the renderer. ?>
         <?php endforeach; ?>
     </div>
     <?php
@@ -707,7 +804,7 @@ function cp_render_page_staff_member_editor($member, $index)
             <button type="button" class="cp-staff-person-edit" data-cp-staff-edit-card aria-label="<?php echo esc_attr(sprintf(__('Edit %s', 'client-portal'), $display_name)); ?>">
                 <i class="bi bi-pencil" aria-hidden="true"></i><span><?php esc_html_e('Edit', 'client-portal'); ?></span>
             </button>
-            <button type="button" class="cp-staff-person-delete" data-cp-staff-delete-card hidden aria-label="<?php echo esc_attr(sprintf(__('Delete %s', 'client-portal'), $display_name)); ?>">
+            <button type="button" class="cp-staff-person-delete" data-cp-staff-delete-card aria-label="<?php echo esc_attr(sprintf(__('Delete %s', 'client-portal'), $display_name)); ?>" title="<?php echo esc_attr(sprintf(__('Delete %s', 'client-portal'), $display_name)); ?>">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
             <span class="cp-staff-person-drag" data-cp-staff-drag hidden aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>

@@ -1227,8 +1227,13 @@ function cp_enqueue_admin_assets()
         // than restyling the same shapes a second time - see
         // assets/css/page-builder.css for the page-specific additions only.
         wp_enqueue_style('cp-article-builder', cp_url('assets/css/article-builder.css'), ['cp-style'], cp_asset_version('assets/css/article-builder.css'));
+        // The Staff page's Page Content tab reuses the Create Article
+        // Tiptap document editor and its toolbar/sheet styling.
+        wp_enqueue_style('cp-article-create', cp_url('assets/css/article-create.css'), ['cp-style'], cp_asset_version('assets/css/article-create.css'));
         wp_enqueue_style('cp-page-builder', cp_url('assets/css/page-builder.css'), ['cp-article-builder'], cp_asset_version('assets/css/page-builder.css'));
-        wp_enqueue_script('cp-page-builder', cp_url('assets/js/page-builder.js'), ['cp-app', 'media-editor', 'wp-editor'], cp_asset_version('assets/js/page-builder.js'), true);
+        // Locally vendored Tiptap bundle (built from build/package.json), never a CDN.
+        wp_enqueue_script('cp-create-editor', cp_url('assets/js/vendor/create-editor.js'), [], cp_asset_version('assets/js/vendor/create-editor.js'), true);
+        wp_enqueue_script('cp-page-builder', cp_url('assets/js/page-builder.js'), ['cp-app', 'media-editor', 'wp-editor', 'cp-create-editor'], cp_asset_version('assets/js/page-builder.js'), true);
         // Trusted bundled Staff artwork (key => URL) so Staff cards added
         // client-side get the same Bundled Artwork choices as saved ones.
         wp_localize_script('cp-page-builder', 'cpPageBuilder', [
@@ -1248,6 +1253,10 @@ function cp_enqueue_admin_assets()
                 'alignLeft' => __('Align left', 'client-portal'),
                 'alignCenter' => __('Align center', 'client-portal'),
                 'alignRight' => __('Align right', 'client-portal'),
+                'docEditorFailed' => __('The visual editor could not load, so the page text is shown as plain text. Your saved content is safe. Reload the page to try again.', 'client-portal'),
+                'deleteProfile' => __('Delete Profile', 'client-portal'),
+                'deleteSection' => __('Delete Section', 'client-portal'),
+                'addSection' => __('Add Section', 'client-portal'),
             ],
         ]);
     }

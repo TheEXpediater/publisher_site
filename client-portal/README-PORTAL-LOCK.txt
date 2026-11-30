@@ -331,3 +331,13 @@ Version 3.8.5 single-article alignment refinement:
 - The whole profile card is clickable to open its profile modal, with hover Edit control, drag guard to avoid opening after a drag, and delete control with name-specific confirmation.
 - Page Details, Content, and Staff Grid are separate cards; Staff Grid shows profile/section counts with an Edit Staff Grid action that opens the dedicated Staff Grid tab, plus a Back to Page Details control. Tabs preserve unsaved changes.
 - No changes to the 26 production Staff records, page IDs, public Staff design, Create Article editor, or unrelated modules.
+
+3.15.0 Pages Manager table and three-tab Staff editor
+- Rebuilds the Pages Manager as an Article Library-style table (Page, URL / Slug, Status, Navigation, Actions), removing the card grid, the "WordPress Page #ID" badges, and the per-card up/down arrows.
+- Each row now uses the same three-dot dropdown as the Article Library: View, Edit, and Delete only for unprotected pages. Home and the About Us parent remain protected.
+- The Staff page (ID 778) is now edited in exactly three tabs: Page Details, Page Content, and Staff Grid. Other managed Pages (About Us, Join the Publication) keep the existing block editor.
+- Page Content is one continuous Tiptap document using the shared Create Article editor bundle, preloaded from the page's existing Heading and Rich Text blocks. Saving converts it back into the same page block data, so the public Staff page is unchanged.
+- Staff Grid is a standalone workspace, no longer a generic content block: no block toolbar, move buttons, duplicate, block delete, insert-block menu, or a second Staff Grid block.
+- Section three-dot menus keep Rearrange, Add Profile, and Delete Section. Add Section opens a small modal for a new empty section with duplicate-name validation. Every profile card has its own always-available Delete action with a name-specific confirmation.
+- Page Details, Page Content, and Staff Grid share one Save Changes action; tab switching preserves unsaved work.
+- No changes to the 26 production Staff records, page IDs, attachment references, public Staff layout, About Us/Join content, article editor, or login security.

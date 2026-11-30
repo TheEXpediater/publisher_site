@@ -259,3 +259,60 @@
         align-items: flex-start;
     }
 }
+
+/* ---------- Page Library table (Article Library visual language) ---------- */
+
+.cp-app .cp-pages-table-card .cp-card-header {
+    gap: 12px;
+}
+
+.cp-app .cp-page-slug-link {
+    display: inline-block;
+    max-width: 260px;
+    overflow: hidden;
+    color: var(--cp-primary);
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.cp-app .cp-page-slug-link:hover,
+.cp-app .cp-page-slug-link:focus-visible {
+    color: var(--cp-ink);
+    text-decoration: underline;
+}
+
+.cp-app .cp-page-nav-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    color: #344054;
+    background: #f2f4f7;
+    font-size: 11px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.cp-app .cp-page-nav-tag i {
+    font-size: 11px;
+}
+
+.cp-app .cp-page-nav-tag-accent {
+    color: #35368f;
+    background: #eeeeff;
+}
+
+.cp-app .cp-page-nav-tag-muted {
+    color: #667085;
+    background: #f9fafb;
+}
+
+@media (max-width: 900px) {
+    .cp-app .cp-page-slug-link {
+        max-width: 160px;
+    }
+}

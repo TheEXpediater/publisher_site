@@ -14,12 +14,10 @@ $is_home = !empty($page_data['is_home']);
 $is_about_parent = !empty($page_data['is_about_us_parent']);
 $has_staff_grid = cp_page_has_staff_grid($blocks);
 
-// With a Staff Grid present, the editor splits into Page Details (page
-// settings + the heading/introduction blocks) and a visual Staff Grid tab.
-// Staff Grid blocks are rendered into their own container; everything else
-// stays in the normal block canvas. Serialization reads both containers in
-// order (assets/js/page-builder.js allBlocks()), so the saved block list is
-// unchanged.
+// The Staff page is edited as one continuous document (Page Content) plus a
+// dedicated Staff Grid workspace - never as ordinary Heading/Rich Text/Staff
+// Grid blocks mixed in one canvas. Other managed Pages keep the existing
+// block canvas untouched.
 $staff_blocks = [];
 $content_blocks = [];
 foreach ($blocks as $block) {
@@ -29,6 +27,21 @@ foreach ($blocks as $block) {
         $content_blocks[] = $block;
     }
 }
+
+$staff_people = [];
+foreach ($staff_blocks as $staff_block) {
+    if (isset($staff_block['people']) && is_array($staff_block['people'])) {
+        $staff_people = array_merge($staff_people, $staff_block['people']);
+    }
+}
+$staff_groups = cp_group_staff_members($staff_people);
+$staff_section_count = count($staff_groups);
+$staff_person_count = count($staff_people);
+
+$content_document_html = $has_staff_grid ? cp_page_content_document_html($content_blocks) : '';
+$preserved_blocks = $has_staff_grid ? cp_page_preserved_blocks($content_blocks) : [];
+$font_choices = function_exists('cp_article_editor_font_families') ? cp_article_editor_font_families() : [];
+$font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_editor_font_sizes() : [];
 ?>
 <?php cp_render_admin_notice($notice); ?>
 <div class="cp-page-heading cp-builder-page-heading">
@@ -36,14 +49,14 @@ foreach ($blocks as $block) {
         <a class="cp-back-link" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>"><i class="bi bi-arrow-left"></i> <?php esc_html_e('Back to Pages', 'client-portal'); ?></a>
         <p class="cp-eyebrow"><?php esc_html_e('Enterprise1979 Page Builder', 'client-portal'); ?></p>
         <h2><?php echo $is_edit ? esc_html__('Edit Page', 'client-portal') : esc_html__('Add Page', 'client-portal'); ?></h2>
-        <p><?php echo $has_staff_grid ? esc_html__('Update the page details, then manage the publication staff visually.', 'client-portal') : esc_html__('Build a standalone institutional page one block at a time.', 'client-portal'); ?></p>
+        <p><?php echo $has_staff_grid ? esc_html__('Update the page details, its introduction, and the publication staff.', 'client-portal') : esc_html__('Build a standalone institutional page one block at a time.', 'client-portal'); ?></p>
     </div>
     <div class="cp-page-heading-actions cp-builder-dirty-wrap">
         <span class="cp-unsaved-badge" data-cp-unsaved hidden><?php esc_html_e('Unsaved changes', 'client-portal'); ?></span>
     </div>
 </div>
 
-<form class="cp-page-builder" id="cp-page-builder-form" method="post" action="<?php echo esc_url(cp_admin_url($form_page, $form_args)); ?>" data-builder-mode="<?php echo esc_attr($builder_mode); ?>">
+<form class="cp-page-builder" id="cp-page-builder-form" method="post" action="<?php echo esc_url(cp_admin_url($form_page, $form_args)); ?>" data-builder-mode="<?php echo esc_attr($builder_mode); ?>"<?php if ($has_staff_grid) : ?> data-cp-staff-page="1"<?php endif; ?>>
     <?php wp_nonce_field('cp_save_page', 'cp_page_nonce'); ?>
     <input type="hidden" name="cp_page_builder_action" value="save">
     <input type="hidden" name="blocks_json" id="cp-page-blocks" value="">
@@ -54,6 +67,10 @@ foreach ($blocks as $block) {
                 <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
                 <span><?php esc_html_e('Page Details', 'client-portal'); ?></span>
             </button>
+            <button type="button" class="cp-page-tab" role="tab" id="cp-page-tab-content" aria-controls="cp-page-panel-content" aria-selected="false" tabindex="-1" data-cp-page-tab="content">
+                <i class="bi bi-text-paragraph" aria-hidden="true"></i>
+                <span><?php esc_html_e('Page Content', 'client-portal'); ?></span>
+            </button>
             <button type="button" class="cp-page-tab" role="tab" id="cp-page-tab-staff" aria-controls="cp-page-panel-staff" aria-selected="false" tabindex="-1" data-cp-page-tab="staff">
                 <i class="bi bi-people" aria-hidden="true"></i>
                 <span><?php esc_html_e('Staff Grid', 'client-portal'); ?></span>
@@ -61,7 +78,7 @@ foreach ($blocks as $block) {
         </div>
     <?php endif; ?>
 
-    <div class="cp-page-tab-panel" id="cp-page-panel-details" role="tabpanel" aria-labelledby="cp-page-tab-details" data-cp-page-panel="details">
+    <div class="cp-page-tab-panel" id="cp-page-panel-details" role="tabpanel"<?php if ($has_staff_grid) : ?> aria-labelledby="cp-page-tab-details"<?php endif; ?> data-cp-page-panel="details">
         <section class="cp-card cp-builder-details">
             <div class="cp-card-header">
                 <div><span class="cp-section-number">1</span><h3><?php esc_html_e('Page Details', 'client-portal'); ?></h3><p><?php esc_html_e('Set the title, URL, and visibility for this page.', 'client-portal'); ?></p></div>
@@ -110,72 +127,151 @@ foreach ($blocks as $block) {
             </div>
         </section>
 
-        <section class="cp-card cp-builder-content-section">
-            <div class="cp-card-header">
-                <div><span class="cp-section-number">2</span><h3><?php echo $has_staff_grid ? esc_html__('Page Introduction', 'client-portal') : esc_html__('Page Content', 'client-portal'); ?></h3><p><?php echo $has_staff_grid ? esc_html__('The heading and introduction shown above the staff sections.', 'client-portal') : esc_html__('Arrange headings, rich text, images, staff grids, and buttons in reading order.', 'client-portal'); ?></p></div>
-                <span class="cp-block-count"><strong data-cp-block-count><?php echo esc_html(count($content_blocks)); ?></strong> <?php esc_html_e('blocks', 'client-portal'); ?></span>
-            </div>
-            <div class="cp-builder-section-body">
-                <div class="cp-builder-empty" data-cp-builder-empty<?php if ($content_blocks) : ?> hidden<?php endif; ?>>
-                    <i class="bi bi-layout-text-window-reverse"></i>
-                    <strong><?php esc_html_e('This page is ready for its first block', 'client-portal'); ?></strong>
-                    <span><?php esc_html_e('Choose a content type below to begin.', 'client-portal'); ?></span>
-                </div>
-                <div class="cp-builder-blocks" data-cp-block-list>
-                    <?php foreach ($content_blocks as $index => $block) : cp_render_page_block_editor($block, $index); endforeach; ?>
-                </div>
-                <div class="cp-add-block" data-cp-add-block>
-                    <button type="button" class="cp-add-block-trigger" data-cp-add-toggle aria-expanded="false" aria-controls="cp-add-block-options"><span class="cp-add-block-plus" aria-hidden="true"><i class="bi bi-plus-lg"></i></span><strong><?php esc_html_e('Add Block', 'client-portal'); ?></strong><small><?php esc_html_e('Choose a content type to add at the end of the page', 'client-portal'); ?></small></button>
-                    <div class="cp-add-block-options" id="cp-add-block-options" data-cp-add-options role="group" aria-label="<?php esc_attr_e('Block types', 'client-portal'); ?>">
-                        <?php cp_render_page_block_choices(); ?>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <?php if ($has_staff_grid) : ?>
-            <?php
-            $staff_person_count = 0;
-            $staff_section_count = 0;
-            if (!empty($staff_blocks)) {
-                foreach ($staff_blocks as $staff_block) {
-                    if (isset($staff_block['people']) && is_array($staff_block['people'])) {
-                        $staff_person_count += count($staff_block['people']);
-                    }
-                }
-                $first_staff_people = isset($staff_blocks[0]['people']) && is_array($staff_blocks[0]['people']) ? $staff_blocks[0]['people'] : [];
-                $staff_section_count = count(cp_group_staff_members($first_staff_people));
-            }
-            ?>
-            <section class="cp-card cp-builder-staff-summary" data-cp-staff-summary>
+        <?php if (!$has_staff_grid) : ?>
+            <section class="cp-card cp-builder-content-section">
                 <div class="cp-card-header">
-                    <div><span class="cp-section-number"><i class="bi bi-people" aria-hidden="true"></i></span><h3><?php esc_html_e('Staff Grid', 'client-portal'); ?></h3><p><?php esc_html_e('The publication staff exactly as visitors see them.', 'client-portal'); ?></p></div>
-                    <button type="button" class="btn btn-outline-primary" data-cp-open-staff-tab><i class="bi bi-pencil" aria-hidden="true"></i> <?php esc_html_e('Edit Staff Grid', 'client-portal'); ?></button>
+                    <div><span class="cp-section-number">2</span><h3><?php esc_html_e('Page Content', 'client-portal'); ?></h3><p><?php esc_html_e('Arrange headings, rich text, images, staff grids, and buttons in reading order.', 'client-portal'); ?></p></div>
+                    <span class="cp-block-count"><strong data-cp-block-count><?php echo esc_html(count($content_blocks)); ?></strong> <?php esc_html_e('blocks', 'client-portal'); ?></span>
                 </div>
                 <div class="cp-builder-section-body">
-                    <p class="form-text mb-0"><strong data-cp-staff-summary-count><?php echo esc_html($staff_person_count); ?></strong> <?php esc_html_e('profiles', 'client-portal'); ?> &middot; <strong><?php echo esc_html($staff_section_count); ?></strong> <?php esc_html_e('sections', 'client-portal'); ?></p>
+                    <div class="cp-builder-empty" data-cp-builder-empty<?php if ($content_blocks) : ?> hidden<?php endif; ?>>
+                        <i class="bi bi-layout-text-window-reverse"></i>
+                        <strong><?php esc_html_e('This page is ready for its first block', 'client-portal'); ?></strong>
+                        <span><?php esc_html_e('Choose a content type below to begin.', 'client-portal'); ?></span>
+                    </div>
+                    <div class="cp-builder-blocks" data-cp-block-list>
+                        <?php foreach ($content_blocks as $index => $block) : cp_render_page_block_editor($block, $index); endforeach; ?>
+                    </div>
+                    <div class="cp-add-block" data-cp-add-block>
+                        <button type="button" class="cp-add-block-trigger" data-cp-add-toggle aria-expanded="false" aria-controls="cp-add-block-options"><span class="cp-add-block-plus" aria-hidden="true"><i class="bi bi-plus-lg"></i></span><strong><?php esc_html_e('Add Block', 'client-portal'); ?></strong><small><?php esc_html_e('Choose a content type to add at the end of the page', 'client-portal'); ?></small></button>
+                        <div class="cp-add-block-options" id="cp-add-block-options" data-cp-add-options role="group" aria-label="<?php esc_attr_e('Block types', 'client-portal'); ?>">
+                            <?php cp_render_page_block_choices(); ?>
+                        </div>
+                    </div>
                 </div>
             </section>
         <?php endif; ?>
     </div>
 
     <?php if ($has_staff_grid) : ?>
+        <div class="cp-page-tab-panel" id="cp-page-panel-content" role="tabpanel" aria-labelledby="cp-page-tab-content" data-cp-page-panel="content" hidden>
+            <section class="cp-card cp-builder-content-section cp-page-content-document">
+                <div class="cp-card-header">
+                    <div><span class="cp-section-number">2</span><h3><?php esc_html_e('Page Content', 'client-portal'); ?></h3><p><?php esc_html_e('Write and format the introduction shown above the staff sections.', 'client-portal'); ?></p></div>
+                </div>
+                <p class="cp-editor-alert" data-cp-editor-error role="alert" hidden></p>
+                <p class="cp-editor-alert" data-cp-editor-fallback role="alert" hidden><?php esc_html_e('The visual editor could not start in this browser. The page text can still be edited and saved in the plain-text box below.', 'client-portal'); ?></p>
+                <script type="application/json" id="cp-page-content-json"><?php echo wp_json_encode($content_document_html, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
+                <input type="hidden" data-cp-content-initial value="<?php echo esc_attr($content_document_html); ?>">
+                <input type="hidden" data-cp-preserved-blocks value="<?php echo esc_attr(wp_json_encode($preserved_blocks)); ?>">
+
+                <div class="cp-editor-toolbar" data-cp-doc-toolbar role="toolbar" aria-label="<?php esc_attr_e('Page content formatting', 'client-portal'); ?>" hidden>
+                    <div class="cp-toolbar-group">
+                        <label class="cp-toolbar-label" for="cp-page-doc-block"><?php esc_html_e('Text style', 'client-portal'); ?></label>
+                        <select class="cp-toolbar-select cp-toolbar-block" id="cp-page-doc-block" data-cp-doc-block>
+                            <option value="paragraph"><?php esc_html_e('Normal text', 'client-portal'); ?></option>
+                            <?php for ($heading_level = 1; $heading_level <= 6; $heading_level++) : ?>
+                                <option value="<?php echo esc_attr($heading_level); ?>"><?php printf(esc_html__('Heading %d', 'client-portal'), absint($heading_level)); ?></option>
+                            <?php endfor; ?>
+                        </select>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group">
+                        <label class="cp-toolbar-label" for="cp-page-doc-font"><?php esc_html_e('Font family', 'client-portal'); ?></label>
+                        <select class="cp-toolbar-select cp-toolbar-select-font" id="cp-page-doc-font" data-cp-doc-font>
+                            <option value=""><?php esc_html_e('Default font', 'client-portal'); ?></option>
+                            <?php foreach ($font_choices as $font_choice) : ?>
+                                <option value="<?php echo esc_attr($font_choice); ?>" style="font-family: <?php echo esc_attr($font_choice); ?>;"><?php echo esc_html(strtok($font_choice, ',')); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="cp-toolbar-group cp-toolbar-size-group">
+                        <label class="cp-toolbar-label" for="cp-page-doc-size"><?php esc_html_e('Font size', 'client-portal'); ?></label>
+                        <button type="button" class="cp-toolbar-button cp-size-step" data-cp-doc-size-step="-1" aria-label="<?php esc_attr_e('Decrease font size', 'client-portal'); ?>"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                        <input type="text" class="cp-toolbar-size-input" id="cp-page-doc-size" data-cp-doc-size value="17" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="<?php esc_attr_e('Font size in pixels', 'client-portal'); ?>">
+                        <button type="button" class="cp-toolbar-button cp-size-step" data-cp-doc-size-step="1" aria-label="<?php esc_attr_e('Increase font size', 'client-portal'); ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group">
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="bold" aria-label="<?php esc_attr_e('Bold', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-bold" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="italic" aria-label="<?php esc_attr_e('Italic', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-italic" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="underline" aria-label="<?php esc_attr_e('Underline', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-type-underline" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group" role="group" aria-label="<?php esc_attr_e('Text alignment', 'client-portal'); ?>">
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="alignLeft" aria-label="<?php esc_attr_e('Align left', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-left" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="alignCenter" aria-label="<?php esc_attr_e('Align centre', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-center" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="alignRight" aria-label="<?php esc_attr_e('Align right', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-text-right" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group">
+                        <button type="button" class="cp-toolbar-button cp-toolbar-list" data-cp-doc-cmd="bulletList" aria-label="<?php esc_attr_e('Bulleted list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button cp-toolbar-list" data-cp-doc-cmd="orderedList" aria-label="<?php esc_attr_e('Numbered list', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-list-ol" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="blockquote" aria-label="<?php esc_attr_e('Quote', 'client-portal'); ?>" aria-pressed="false"><i class="bi bi-quote" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group">
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="link" aria-label="<?php esc_attr_e('Add link', 'client-portal'); ?>"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="unlink" aria-label="<?php esc_attr_e('Remove link', 'client-portal'); ?>" disabled><i class="bi bi-slash-circle" aria-hidden="true"></i></button>
+                    </div>
+                    <div class="cp-toolbar-separator" role="presentation"></div>
+                    <div class="cp-toolbar-group">
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="undo" aria-label="<?php esc_attr_e('Undo', 'client-portal'); ?>"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+                        <button type="button" class="cp-toolbar-button" data-cp-doc-cmd="redo" aria-label="<?php esc_attr_e('Redo', 'client-portal'); ?>"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+
+                <div class="cp-floating-popover cp-page-doc-link-popover" data-cp-doc-link role="dialog" aria-labelledby="cp-page-doc-link-title" hidden>
+                    <h4 id="cp-page-doc-link-title" class="cp-popover-title"><?php esc_html_e('Link', 'client-portal'); ?></h4>
+                    <label class="cp-visually-hidden-label" for="cp-page-doc-link-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>
+                    <input type="text" class="cp-input cp-popover-input" id="cp-page-doc-link-url" data-cp-doc-link-url placeholder="<?php esc_attr_e('Paste a link', 'client-portal'); ?>" autocomplete="off">
+                    <p class="cp-field-error" data-cp-doc-link-error hidden><?php esc_html_e('Enter a valid web address, email link or site path.', 'client-portal'); ?></p>
+                    <div class="cp-popover-actions">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-doc-link-cancel><?php esc_html_e('Cancel', 'client-portal'); ?></button>
+                        <button type="button" class="btn btn-primary btn-sm" data-cp-doc-link-apply><?php esc_html_e('Apply', 'client-portal'); ?></button>
+                    </div>
+                </div>
+
+                <div class="cp-doc-workspace">
+                    <div class="cp-doc-sheet">
+                        <div class="cp-doc-editor" id="cp-page-doc-editor" data-cp-content-document aria-label="<?php esc_attr_e('Page content', 'client-portal'); ?>"></div>
+                        <label class="cp-visually-hidden-label" for="cp-page-doc-fallback"><?php esc_html_e('Page content (plain text)', 'client-portal'); ?></label>
+                        <textarea class="cp-doc-draft" id="cp-page-doc-fallback" data-cp-content-fallback rows="14" hidden placeholder="<?php esc_attr_e('Write the page introduction...', 'client-portal'); ?>"></textarea>
+                    </div>
+                </div>
+            </section>
+        </div>
+
         <div class="cp-page-tab-panel" id="cp-page-panel-staff" role="tabpanel" aria-labelledby="cp-page-tab-staff" data-cp-page-panel="staff" hidden>
             <section class="cp-card cp-page-staff-section">
                 <div class="cp-card-header">
                     <div>
                         <span class="cp-section-number"><i class="bi bi-people" aria-hidden="true"></i></span>
                         <h3><?php esc_html_e('Staff Grid', 'client-portal'); ?></h3>
-                        <p><?php esc_html_e('The publication staff exactly as visitors see them. Changes are saved with the page.', 'client-portal'); ?></p>
+                        <p><?php esc_html_e('Manage the publication’s staff sections and individual profiles. Changes are saved with the page.', 'client-portal'); ?></p>
                     </div>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-cp-open-details-tab><i class="bi bi-arrow-left" aria-hidden="true"></i> <?php esc_html_e('Back to Page Details', 'client-portal'); ?></button>
-                    <a class="cp-page-preview-link" href="<?php echo esc_url($page_data['permalink'] ?: cp_admin_url('cp-pages')); ?>" target="_blank" rel="noopener noreferrer">
-                        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Page', 'client-portal'); ?>
-                    </a>
+                    <div class="cp-staff-tab-tools">
+                        <span class="cp-staff-tab-count"><strong data-cp-staff-total><?php echo esc_html(number_format_i18n($staff_person_count)); ?></strong> <?php esc_html_e('profiles', 'client-portal'); ?> &middot; <strong data-cp-staff-section-total><?php echo esc_html(number_format_i18n($staff_section_count)); ?></strong> <?php esc_html_e('sections', 'client-portal'); ?></span>
+                        <button type="button" class="btn btn-primary" data-cp-add-section>
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Add Section', 'client-portal'); ?>
+                        </button>
+                        <a class="cp-page-preview-link" href="<?php echo esc_url($page_data['permalink'] ?: cp_admin_url('cp-pages')); ?>" target="_blank" rel="noopener noreferrer">
+                            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View Page', 'client-portal'); ?>
+                        </a>
+                    </div>
                 </div>
                 <div class="cp-builder-section-body">
-                    <div class="cp-page-staff-blocks" data-cp-staff-block-list>
-                        <?php foreach ($staff_blocks as $staff_index => $block) : cp_render_page_block_editor($block, count($content_blocks) + $staff_index); endforeach; ?>
+                    <p class="cp-staff-editor-help">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <?php esc_html_e('Hover a profile and choose Edit to change it. Use a section’s three-dot menu to rearrange its profiles, add a profile, or delete the whole section.', 'client-portal'); ?>
+                    </p>
+                    <div data-cp-block data-cp-staff-block data-block-type="staff_grid">
+                        <div class="cp-staff-editor" data-cp-staff-editor>
+                            <?php foreach ($staff_groups as $group_label => $members) : ?>
+                                <?php echo cp_render_staff_section_editor($group_label, $members); // Escaped inside the renderer. ?>
+                            <?php endforeach; ?>
+                            <p class="cp-staff-editor-empty" data-cp-staff-empty<?php if ($staff_section_count > 0) : ?> hidden<?php endif; ?>><?php esc_html_e('This staff grid has no sections yet. Choose Add Section to begin.', 'client-portal'); ?></p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -250,8 +346,35 @@ foreach ($blocks as $block) {
         </div>
     </div>
 </div>
+
+<div class="modal fade cp-modal cp-staff-section-modal" id="cp-staff-section-modal" tabindex="-1" aria-labelledby="cp-staff-section-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <p class="cp-eyebrow mb-1"><?php esc_html_e('Staff Grid', 'client-portal'); ?></p>
+                    <h2 class="modal-title" id="cp-staff-section-modal-title"><?php esc_html_e('Add Section', 'client-portal'); ?></h2>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="cp-staff-section-name"><?php esc_html_e('Section Name', 'client-portal'); ?></label>
+                <input class="form-control" id="cp-staff-section-name" data-cp-staff-section-name autocomplete="off" placeholder="<?php esc_attr_e('e.g. Managerial Staff', 'client-portal'); ?>">
+                <p class="cp-staff-modal-error" data-cp-staff-section-error hidden><?php esc_html_e('Enter a section name that is not already used.', 'client-portal'); ?></p>
+                <div class="form-text"><?php esc_html_e('A new section starts empty. Add its first profile from the section’s three-dot menu.', 'client-portal'); ?></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button>
+                <button type="button" class="btn btn-primary" data-cp-staff-section-create><i class="bi bi-plus-lg" aria-hidden="true"></i> <?php esc_html_e('Add Section', 'client-portal'); ?></button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<template data-cp-staff-section-template><?php echo cp_render_staff_section_editor('', []); // Escaped inside the renderer. ?></template>
 <?php endif; ?>
 
+<?php if (!$has_staff_grid) : ?>
 <div class="cp-block-chooser" data-cp-block-chooser role="dialog" aria-labelledby="cp-block-chooser-title" hidden>
     <div class="cp-block-chooser-head">
         <strong id="cp-block-chooser-title" data-cp-chooser-title><?php esc_html_e('Insert block', 'client-portal'); ?></strong>
@@ -279,3 +402,8 @@ foreach ($blocks as $block) {
 <template data-cp-block-template="<?php echo esc_attr($template_type); ?>"><?php cp_render_page_block_editor(cp_page_default_block($template_type), -1, '__CPID__'); ?></template>
 <?php endforeach; ?>
 <template data-cp-staff-person-template><?php cp_render_page_staff_member_editor([], 0); ?></template>
+<?php endif; ?>
+
+<?php if ($has_staff_grid) : ?>
+<template data-cp-staff-person-template><?php cp_render_page_staff_member_editor([], 0); ?></template>
+<?php endif; ?>
