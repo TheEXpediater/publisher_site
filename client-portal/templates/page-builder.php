@@ -373,7 +373,7 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
             <div class="modal-header">
                 <div>
                     <p class="cp-eyebrow mb-1"><?php esc_html_e('Staff Grid', 'client-portal'); ?></p>
-                    <h2 class="modal-title" id="cp-staff-section-modal-title"><?php esc_html_e('Add Section', 'client-portal'); ?></h2>
+                    <h2 class="modal-title" id="cp-staff-section-modal-title"><?php esc_html_e('Add Staff Section', 'client-portal'); ?></h2>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button>
             </div>
