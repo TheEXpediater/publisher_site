@@ -38,6 +38,117 @@ function cp_require_pages_capability()
 }
 
 /**
+ * Whether the current account may open the Pages Manager screen at all.
+ *
+ * Manager (cp_manage_pages) and Administrator-level accounts (manage_options)
+ * may review the Page list and edit the pages they are allowed to edit.
+ * Destructive / structural actions (Add Page, Delete, About Us navigation
+ * ordering) stay on cp_manage_pages - see the individual handlers below.
+ * Hiding a control is never the security boundary: every route and save
+ * handler re-checks the same helper.
+ */
+function cp_can_access_page_manager()
+{
+    return cp_can_manage_pages() || current_user_can('manage_options');
+}
+
+function cp_require_page_manager_access()
+{
+    if (!cp_can_access_page_manager()) {
+        wp_die(esc_html__('You do not have permission to access this page.', 'client-portal'), '', ['response' => 403]);
+    }
+}
+
+/**
+ * The single authoritative edit permission for one WordPress Page.
+ *
+ * Used by the Pages Manager Edit action, the Page Builder route (before the
+ * form is rendered), the Save Changes handler, and the Access Restricted
+ * response - never by JavaScript alone. Rules:
+ *
+ * - Manager (cp_manage_pages) and Administrator-level accounts may edit
+ *   plugin-managed Pages (Join the Publication, Staff, future ones).
+ * - Home and the configured About Us parent are owner-only: only the
+ *   protected Platform Owner (the plugin's existing owner identity, not the
+ *   `administrator` role) may edit them. A Manager or another Administrator
+ *   is denied.
+ * - Any other Page (an unrelated theme/Elementor Page) is not editable from
+ *   the Publisher Portal at all, even by a manager who guesses its ID.
+ * - The WordPress post author is deliberately irrelevant, and a valid nonce
+ *   never substitutes for this check.
+ */
+function cp_user_can_edit_page($page_id = 0)
+{
+    $post = get_post(absint($page_id));
+    if (!$post instanceof WP_Post || 'page' !== $post->post_type) {
+        return false;
+    }
+
+    if (!cp_can_access_page_manager()) {
+        return false;
+    }
+
+    if (cp_page_is_protected($post)) {
+        return cp_is_protected_platform_owner();
+    }
+
+    return cp_page_is_managed($post) || cp_page_is_home($post);
+}
+
+/**
+ * The one Access Restricted message/heading pair, shared by the Pages
+ * Manager modal and the direct-URL editor route so both tell the same story.
+ */
+function cp_page_access_denied_title()
+{
+    return __('Access Restricted', 'client-portal');
+}
+
+function cp_page_access_denied_message()
+{
+    return __('You do not have access to this page.', 'client-portal');
+}
+
+/**
+ * Reusable Access Restricted modal markup. Rendered by the Pages Manager
+ * (opened from Edit) and by the editor route when a direct URL is denied
+ * ($auto_open = true). The caller renders it at most once per screen.
+ */
+function cp_render_page_access_modal($auto_open = false)
+{
+    ?>
+    <div
+        class="modal fade cp-modal cp-page-access-modal"
+        id="cp-page-access-modal"
+        tabindex="-1"
+        aria-labelledby="cp-page-access-modal-title"
+        aria-describedby="cp-page-access-modal-message"
+        aria-hidden="true"
+        data-cp-page-access-modal
+        <?php if ($auto_open) : ?>data-cp-page-access-auto-open="1"<?php endif; ?>
+    >
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="cp-confirm-icon" aria-hidden="true"><i class="bi bi-shield-lock-fill"></i></span>
+                        <h2 class="modal-title" id="cp-page-access-modal-title"><?php echo esc_html(cp_page_access_denied_title()); ?></h2>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0" id="cp-page-access-modal-message"><?php echo esc_html(cp_page_access_denied_message()); ?></p>
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>" data-bs-dismiss="modal" data-cp-page-access-close><?php esc_html_e('Close', 'client-portal'); ?></a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <?php
+}
+
+/**
  * Suppresses Astra's own theme-generated page title/heading for a managed
  * Page. The Page Builder (includes/page-builder.php) already renders its
  * own heading as the first content block, so the theme's default title
@@ -398,7 +509,17 @@ function cp_generate_page_permalink_preview($slug)
 function cp_save_page_builder_post($existing_post = null)
 {
     check_admin_referer('cp_save_page', 'cp_page_nonce');
-    cp_require_pages_capability();
+
+    // Same authorization decision as the Pages Manager and the editor route.
+    // A nonce proves the request came from this site; it never proves the
+    // account may change this Page.
+    if ($existing_post instanceof WP_Post) {
+        if (!cp_user_can_edit_page($existing_post->ID)) {
+            return new WP_Error('cp_page_forbidden', cp_page_access_denied_message());
+        }
+    } elseif (!cp_can_manage_pages()) {
+        return new WP_Error('cp_page_forbidden', __('You do not have permission to create pages.', 'client-portal'));
+    }
 
     $title = sanitize_text_field(cp_post_value('title'));
     if ('' === $title) {
@@ -451,6 +572,12 @@ function cp_save_page_builder_post($existing_post = null)
     update_post_meta($post_id, CP_PAGE_MANAGED_META, '1');
     cp_suppress_theme_page_title($post_id);
     cp_save_page_blocks($post_id, $blocks);
+
+    // Persist the document-editor marker only for Pages that were already
+    // opened in that mode; the flag never converts an unrelated Page.
+    if ('1' === cp_post_value('document_mode')) {
+        update_post_meta($post_id, CP_PAGE_DOCUMENT_META, '1');
+    }
 
     if ($in_about_nav) {
         update_post_meta($post_id, CP_PAGE_ABOUT_NAV_META, '1');
@@ -525,9 +652,12 @@ function cp_process_page_admin_actions()
 
 function cp_pages_page()
 {
-    cp_require_pages_capability();
+    cp_require_page_manager_access();
 
     if ('1' === cp_get_value('move_about_nav')) {
+        // Structural navigation changes stay with the Page Manager
+        // capability (Manager/Owner), not every Administrator account.
+        cp_require_pages_capability();
         $move_id = absint(cp_get_value('id'));
         $direction = 'up' === cp_get_value('direction') ? 'up' : 'down';
         check_admin_referer('cp_move_about_nav_' . $move_id);
@@ -564,13 +694,26 @@ function cp_page_edit_page()
 
 function cp_render_page_builder_page($mode)
 {
-    cp_require_pages_capability();
     $is_edit = 'edit' === $mode;
     $page_id = absint(cp_get_value('id'));
     $post = $is_edit && $page_id ? get_post($page_id) : null;
 
     if ($is_edit && (!$post || 'page' !== $post->post_type)) {
         cp_redirect('cp-pages');
+    }
+
+    if ($is_edit) {
+        // Checked before anything is rendered: a denied account never sees
+        // the editable form, whatever URL it used to get here.
+        if (!cp_user_can_edit_page($post->ID)) {
+            cp_render_page('page-access-denied', [
+                'page_title' => cp_page_access_denied_title(),
+                'notice' => cp_request_notice(),
+            ]);
+            return;
+        }
+    } else {
+        cp_require_pages_capability();
     }
 
     $blocks = cp_get_page_blocks_for_editor($post);

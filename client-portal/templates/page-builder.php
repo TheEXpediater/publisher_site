@@ -13,11 +13,18 @@ $confirm_message = $is_edit ? __('Save these page changes?', 'client-portal') : 
 $is_home = !empty($page_data['is_home']);
 $is_about_parent = !empty($page_data['is_about_us_parent']);
 $has_staff_grid = cp_page_has_staff_grid($blocks);
+// Pages backed by one continuous Tiptap document (the Staff page, plus any
+// Page marked by the page seed - Join the Publication) show Page Details /
+// Page Content tabs instead of the block canvas. The Staff page additionally
+// gets its dedicated Staff Grid tab; Join the Publication does not.
+$document_mode = $is_edit && $page_post instanceof WP_Post ? cp_page_uses_document_editor($page_post) : false;
+$builder_intro = $has_staff_grid
+    ? __('Update the page details, its introduction, and the publication staff.', 'client-portal')
+    : ($document_mode ? __('Update the page details and its content.', 'client-portal') : __('Build a standalone institutional page one block at a time.', 'client-portal'));
 
-// The Staff page is edited as one continuous document (Page Content) plus a
-// dedicated Staff Grid workspace - never as ordinary Heading/Rich Text/Staff
-// Grid blocks mixed in one canvas. Other managed Pages keep the existing
-// block canvas untouched.
+// A document-editor Page's text is edited as one continuous document (Page
+// Content) rather than as ordinary Heading/Rich Text blocks mixed in one
+// canvas. Other managed Pages keep the existing block canvas untouched.
 $staff_blocks = [];
 $content_blocks = [];
 foreach ($blocks as $block) {
@@ -42,8 +49,8 @@ $staff_groups = cp_group_staff_members_with_sections($staff_people, $staff_secti
 $staff_section_count = count($staff_groups);
 $staff_person_count = count($staff_people);
 
-$content_document_html = $has_staff_grid ? cp_page_content_document_html($content_blocks) : '';
-$preserved_blocks = $has_staff_grid ? cp_page_preserved_blocks($content_blocks) : [];
+$content_document_html = $document_mode ? cp_page_content_document_html($content_blocks) : '';
+$preserved_blocks = $document_mode ? cp_page_preserved_blocks($content_blocks) : [];
 $font_choices = function_exists('cp_article_editor_font_families') ? cp_article_editor_font_families() : [];
 $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_editor_font_sizes() : [];
 ?>
@@ -53,19 +60,20 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
         <a class="cp-back-link" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>"><i class="bi bi-arrow-left"></i> <?php esc_html_e('Back to Pages', 'client-portal'); ?></a>
         <p class="cp-eyebrow"><?php esc_html_e('Enterprise1979 Page Builder', 'client-portal'); ?></p>
         <h2><?php echo $is_edit ? esc_html__('Edit Page', 'client-portal') : esc_html__('Add Page', 'client-portal'); ?></h2>
-        <p><?php echo $has_staff_grid ? esc_html__('Update the page details, its introduction, and the publication staff.', 'client-portal') : esc_html__('Build a standalone institutional page one block at a time.', 'client-portal'); ?></p>
+        <p><?php echo esc_html($builder_intro); ?></p>
     </div>
     <div class="cp-page-heading-actions cp-builder-dirty-wrap">
         <span class="cp-unsaved-badge" data-cp-unsaved hidden><?php esc_html_e('Unsaved changes', 'client-portal'); ?></span>
     </div>
 </div>
 
-<form class="cp-page-builder" id="cp-page-builder-form" method="post" action="<?php echo esc_url(cp_admin_url($form_page, $form_args)); ?>" data-builder-mode="<?php echo esc_attr($builder_mode); ?>"<?php if ($has_staff_grid) : ?> data-cp-staff-page="1"<?php endif; ?>>
+<form class="cp-page-builder" id="cp-page-builder-form" method="post" action="<?php echo esc_url(cp_admin_url($form_page, $form_args)); ?>" data-builder-mode="<?php echo esc_attr($builder_mode); ?>"<?php if ($has_staff_grid) : ?> data-cp-staff-page="1"<?php endif; ?><?php if ($document_mode) : ?> data-cp-document-page="1"<?php endif; ?>>
     <?php wp_nonce_field('cp_save_page', 'cp_page_nonce'); ?>
     <input type="hidden" name="cp_page_builder_action" value="save">
     <input type="hidden" name="blocks_json" id="cp-page-blocks" value="">
+    <?php if ($document_mode) : ?><input type="hidden" name="document_mode" value="1"><?php endif; ?>
 
-    <?php if ($has_staff_grid) : ?>
+    <?php if ($document_mode) : ?>
         <div class="cp-page-tabs" role="tablist" aria-label="<?php esc_attr_e('Page editor sections', 'client-portal'); ?>">
             <button type="button" class="cp-page-tab is-active" role="tab" id="cp-page-tab-details" aria-controls="cp-page-panel-details" aria-selected="true" data-cp-page-tab="details">
                 <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
@@ -75,14 +83,16 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
                 <i class="bi bi-text-paragraph" aria-hidden="true"></i>
                 <span><?php esc_html_e('Page Content', 'client-portal'); ?></span>
             </button>
-            <button type="button" class="cp-page-tab" role="tab" id="cp-page-tab-staff" aria-controls="cp-page-panel-staff" aria-selected="false" tabindex="-1" data-cp-page-tab="staff">
-                <i class="bi bi-people" aria-hidden="true"></i>
-                <span><?php esc_html_e('Staff Grid', 'client-portal'); ?></span>
-            </button>
+            <?php if ($has_staff_grid) : ?>
+                <button type="button" class="cp-page-tab" role="tab" id="cp-page-tab-staff" aria-controls="cp-page-panel-staff" aria-selected="false" tabindex="-1" data-cp-page-tab="staff">
+                    <i class="bi bi-people" aria-hidden="true"></i>
+                    <span><?php esc_html_e('Staff Grid', 'client-portal'); ?></span>
+                </button>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 
-    <div class="cp-page-tab-panel" id="cp-page-panel-details" role="tabpanel"<?php if ($has_staff_grid) : ?> aria-labelledby="cp-page-tab-details"<?php endif; ?> data-cp-page-panel="details">
+    <div class="cp-page-tab-panel" id="cp-page-panel-details" role="tabpanel"<?php if ($document_mode) : ?> aria-labelledby="cp-page-tab-details"<?php endif; ?> data-cp-page-panel="details">
         <section class="cp-card cp-builder-details">
             <div class="cp-card-header">
                 <div><span class="cp-section-number">1</span><h3><?php esc_html_e('Page Details', 'client-portal'); ?></h3><p><?php esc_html_e('Set the title, URL, and visibility for this page.', 'client-portal'); ?></p></div>
@@ -131,7 +141,7 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
             </div>
         </section>
 
-        <?php if (!$has_staff_grid) : ?>
+        <?php if (!$document_mode) : ?>
             <section class="cp-card cp-builder-content-section">
                 <div class="cp-card-header">
                     <div><span class="cp-section-number">2</span><h3><?php esc_html_e('Page Content', 'client-portal'); ?></h3><p><?php esc_html_e('Arrange headings, rich text, images, staff grids, and buttons in reading order.', 'client-portal'); ?></p></div>
@@ -157,11 +167,15 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
         <?php endif; ?>
     </div>
 
-    <?php if ($has_staff_grid) : ?>
+    <?php if ($document_mode) : ?>
         <div class="cp-page-tab-panel" id="cp-page-panel-content" role="tabpanel" aria-labelledby="cp-page-tab-content" data-cp-page-panel="content" hidden>
             <section class="cp-card cp-builder-content-section cp-page-content-document">
                 <div class="cp-card-header">
-                    <div><span class="cp-section-number">2</span><h3><?php esc_html_e('Page Content', 'client-portal'); ?></h3><p><?php esc_html_e('Write and format the introduction shown above the staff sections.', 'client-portal'); ?></p></div>
+                    <div>
+                        <span class="cp-section-number">2</span>
+                        <h3><?php esc_html_e('Page Content', 'client-portal'); ?></h3>
+                        <p><?php echo $has_staff_grid ? esc_html__('Write and format the introduction shown above the staff sections.', 'client-portal') : esc_html__('Write and format the page content. Changes are saved with the page.', 'client-portal'); ?></p>
+                    </div>
                 </div>
                 <p class="cp-editor-alert" data-cp-editor-error role="alert" hidden></p>
                 <p class="cp-editor-alert" data-cp-editor-fallback role="alert" hidden><?php esc_html_e('The visual editor could not start in this browser. The page text can still be edited and saved in the plain-text box below.', 'client-portal'); ?></p>
@@ -240,12 +254,51 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
                     <div class="cp-doc-sheet">
                         <div class="cp-doc-editor" id="cp-page-doc-editor" data-cp-content-document aria-label="<?php esc_attr_e('Page content', 'client-portal'); ?>"></div>
                         <label class="cp-visually-hidden-label" for="cp-page-doc-fallback"><?php esc_html_e('Page content (plain text)', 'client-portal'); ?></label>
-                        <textarea class="cp-doc-draft" id="cp-page-doc-fallback" data-cp-content-fallback rows="14" hidden placeholder="<?php esc_attr_e('Write the page introduction...', 'client-portal'); ?>"></textarea>
+                        <textarea class="cp-doc-draft" id="cp-page-doc-fallback" data-cp-content-fallback rows="14" hidden placeholder="<?php esc_attr_e('Write the page content...', 'client-portal'); ?>"></textarea>
                     </div>
                 </div>
             </section>
+
+            <?php
+            // Non-text blocks the document cannot represent (currently only a
+            // Button / CTA) are kept as-is in reading order on save. Their
+            // settings stay editable here so a page's call-to-action link is
+            // never silently locked inside hidden data.
+            ?>
+            <?php foreach ($preserved_blocks as $preserved_index => $preserved_block) : ?>
+                <?php if (!is_array($preserved_block) || !isset($preserved_block['type']) || 'button' !== $preserved_block['type']) { continue; } ?>
+                <section class="cp-card cp-preserved-button" data-cp-preserved-block data-cp-preserved-index="<?php echo esc_attr($preserved_index); ?>">
+                    <div class="cp-card-header">
+                        <div>
+                            <h3><?php esc_html_e('Page Button', 'client-portal'); ?></h3>
+                            <p><?php esc_html_e('The call-to-action button shown below the page content. It is kept separate from the document text.', 'client-portal'); ?></p>
+                        </div>
+                    </div>
+                    <div class="cp-builder-section-body">
+                        <div class="row g-4">
+                            <div class="col-lg-5">
+                                <label class="form-label" for="cp-preserved-<?php echo esc_attr($preserved_index); ?>-label"><?php esc_html_e('Button Label', 'client-portal'); ?></label>
+                                <input class="form-control" id="cp-preserved-<?php echo esc_attr($preserved_index); ?>-label" type="text" data-cp-preserved-field="label" value="<?php echo esc_attr(isset($preserved_block['label']) ? $preserved_block['label'] : ''); ?>">
+                            </div>
+                            <div class="col-lg-5">
+                                <label class="form-label" for="cp-preserved-<?php echo esc_attr($preserved_index); ?>-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>
+                                <input class="form-control" id="cp-preserved-<?php echo esc_attr($preserved_index); ?>-url" type="url" data-cp-preserved-field="url" value="<?php echo esc_attr(isset($preserved_block['url']) ? $preserved_block['url'] : ''); ?>">
+                            </div>
+                            <div class="col-lg-2">
+                                <label class="form-label" for="cp-preserved-<?php echo esc_attr($preserved_index); ?>-style"><?php esc_html_e('Style', 'client-portal'); ?></label>
+                                <select class="form-select" id="cp-preserved-<?php echo esc_attr($preserved_index); ?>-style" data-cp-preserved-field="style">
+                                    <?php foreach (cp_page_button_style_choices() as $style_key => $style_label) : ?>
+                                        <option value="<?php echo esc_attr($style_key); ?>" <?php selected(isset($preserved_block['style']) ? $preserved_block['style'] : 'primary', $style_key); ?>><?php echo esc_html($style_label); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            <?php endforeach; ?>
         </div>
 
+        <?php if ($has_staff_grid) : ?>
         <div class="cp-page-tab-panel" id="cp-page-panel-staff" role="tabpanel" aria-labelledby="cp-page-tab-staff" data-cp-page-panel="staff" hidden>
             <section class="cp-card cp-page-staff-section">
                 <div class="cp-card-header">
@@ -296,6 +349,7 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
                 </div>
             </section>
         </div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <div class="cp-builder-action-bar">
@@ -417,7 +471,7 @@ $font_sizes = function_exists('cp_article_editor_font_sizes') ? cp_article_edito
 <template data-cp-staff-section-template><?php echo cp_render_staff_section_editor('', []); // Escaped inside the renderer. ?></template>
 <?php endif; ?>
 
-<?php if (!$has_staff_grid) : ?>
+<?php if (!$document_mode) : ?>
 <div class="cp-block-chooser" data-cp-block-chooser role="dialog" aria-labelledby="cp-block-chooser-title" hidden>
     <div class="cp-block-chooser-head">
         <strong id="cp-block-chooser-title" data-cp-chooser-title><?php esc_html_e('Insert block', 'client-portal'); ?></strong>

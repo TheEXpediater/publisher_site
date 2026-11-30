@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
  * rather than on every admin_init.
  */
 
-define('CP_PAGES_SEED_VERSION', 3);
+define('CP_PAGES_SEED_VERSION', 4);
 define('CP_PAGES_SEED_OPTION', 'cp_pages_seed_version');
 
 function cp_maybe_run_page_seed()
@@ -48,6 +48,35 @@ function cp_run_page_seed()
     cp_seed_join_page();
     cp_seed_staff_page();
     cp_seed_connect_staff_artwork();
+    cp_seed_document_editor_pages();
+}
+
+/**
+ * Seed v4: switches the existing managed Join the Publication Page to the
+ * continuous Tiptap Page Content editor (CLAUDE.md 33), the same editing
+ * experience the Staff page already uses. Only the editing-mode marker is
+ * written: the stored _cp_page_blocks content is never touched here, so the
+ * public page keeps rendering exactly as it does today until an
+ * administrator saves the Page from its new editor. Idempotent - a repeat
+ * run writes nothing.
+ *
+ * The Staff page needs no marker (its Staff Grid already selects document
+ * mode), and no other Page is converted.
+ */
+function cp_seed_document_editor_pages()
+{
+    $join_page = get_page_by_path('join-the-publication');
+    if (!$join_page instanceof WP_Post) {
+        return;
+    }
+
+    if ('1' !== get_post_meta($join_page->ID, CP_PAGE_MANAGED_META, true)) {
+        return;
+    }
+
+    if ('1' !== get_post_meta($join_page->ID, CP_PAGE_DOCUMENT_META, true)) {
+        update_post_meta($join_page->ID, CP_PAGE_DOCUMENT_META, '1');
+    }
 }
 
 /**

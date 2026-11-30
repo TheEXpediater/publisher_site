@@ -8,6 +8,10 @@ $pages = isset($pages) && is_array($pages) ? $pages : [];
 $about_nav_pages = isset($about_nav_pages) && is_array($about_nav_pages) ? $about_nav_pages : [];
 $about_us_active = !empty($about_us_active);
 $page_count = count($pages);
+// Structural actions (Add Page, Delete, About Us ordering) stay with the Page
+// Manager capability; the list itself is also reachable by Administrators so
+// they can open the Pages they are allowed to edit (Join, Staff).
+$can_manage_pages = cp_can_manage_pages();
 
 $about_nav_active_pages = [];
 $about_nav_inactive_pages = [];
@@ -45,10 +49,12 @@ $about_nav_editor_data = wp_json_encode([
             <i class="bi bi-arrow-left" aria-hidden="true"></i>
             <?php esc_html_e('Back to Categories', 'client-portal'); ?>
         </a>
-        <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-page-create')); ?>">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <?php esc_html_e('Add Page', 'client-portal'); ?>
-        </a>
+        <?php if ($can_manage_pages) : ?>
+            <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-page-create')); ?>">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <?php esc_html_e('Add Page', 'client-portal'); ?>
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -60,16 +66,18 @@ $about_nav_editor_data = wp_json_encode([
             <h3><?php esc_html_e('Page Library', 'client-portal'); ?></h3>
             <p><?php echo esc_html(sprintf(_n('%s existing page', '%s existing pages', $page_count, 'client-portal'), number_format_i18n($page_count))); ?></p>
         </div>
-        <button
-            type="button"
-            class="btn btn-outline-secondary cp-icon-only-btn"
-            data-bs-toggle="modal"
-            data-bs-target="#cp-about-nav-modal"
-            aria-label="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
-            title="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
-        >
-            <i class="bi bi-gear-fill" aria-hidden="true"></i>
-        </button>
+        <?php if ($can_manage_pages) : ?>
+            <button
+                type="button"
+                class="btn btn-outline-secondary cp-icon-only-btn"
+                data-bs-toggle="modal"
+                data-bs-target="#cp-about-nav-modal"
+                aria-label="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
+                title="<?php esc_attr_e('About Us Navigation Settings', 'client-portal'); ?>"
+            >
+                <i class="bi bi-gear-fill" aria-hidden="true"></i>
+            </button>
+        <?php endif; ?>
     </div>
     <div class="table-responsive">
         <table class="cp-table table">
@@ -93,6 +101,7 @@ $about_nav_editor_data = wp_json_encode([
                         $permalink = get_permalink($page_post);
                         $status_active = 'publish' === $page_post->post_status;
                         $slug_label = '/' . $page_post->post_name . '/';
+                        $can_edit = cp_user_can_edit_page($page_post->ID);
                         ?>
                         <tr>
                             <td>
@@ -132,11 +141,16 @@ $about_nav_editor_data = wp_json_encode([
                                                 </a>
                                             </li>
                                             <li>
-                                                <a class="dropdown-item" href="<?php echo esc_url(cp_admin_url('cp-page-edit', ['id' => $page_post->ID])); ?>">
+                                                <a
+                                                    class="dropdown-item"
+                                                    href="<?php echo esc_url(cp_admin_url('cp-page-edit', ['id' => $page_post->ID])); ?>"
+                                                    data-cp-page-edit
+                                                    data-cp-page-can-edit="<?php echo $can_edit ? '1' : '0'; ?>"
+                                                >
                                                     <i class="bi bi-pencil" aria-hidden="true"></i> <?php esc_html_e('Edit', 'client-portal'); ?>
                                                 </a>
                                             </li>
-                                            <?php if (!$is_protected) : ?>
+                                            <?php if (!$is_protected && $can_manage_pages) : ?>
                                                 <li>
                                                     <a
                                                         class="dropdown-item text-danger"
@@ -170,6 +184,9 @@ $about_nav_editor_data = wp_json_encode([
     </div>
 </section>
 
+<?php cp_render_page_access_modal(); ?>
+
+<?php if ($can_manage_pages) : ?>
 <div
     class="modal fade cp-modal cp-about-nav-modal"
     id="cp-about-nav-modal"
@@ -225,3 +242,4 @@ $about_nav_editor_data = wp_json_encode([
         </div>
     </div>
 </div>
+<?php endif; ?>

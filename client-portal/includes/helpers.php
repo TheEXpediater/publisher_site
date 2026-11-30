@@ -1265,7 +1265,9 @@ function cp_enqueue_admin_assets()
         ]);
     }
 
-    if ('cp-pages' === cp_current_page()) {
+    // The Pages Manager screen, plus the editor route so a denied direct URL
+    // can auto-open the same Access Restricted modal it uses.
+    if (in_array(cp_current_page(), ['cp-pages', 'cp-page-edit'], true)) {
         // The About Us Navigation settings modal's Page Order list reuses
         // the Category Menu Editor's own drag/move-button item chrome
         // (.cp-menu-editor-item, .cp-menu-editor-move-btn, etc. - see

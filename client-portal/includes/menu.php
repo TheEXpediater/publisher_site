@@ -27,9 +27,14 @@ function cp_register_admin_menu()
     add_submenu_page(null, __('Edit Article', 'client-portal'), __('Edit Article', 'client-portal'), 'edit_posts', 'cp-article-edit', 'cp_article_edit_page');
     add_submenu_page(null, __('View Article', 'client-portal'), __('View Article', 'client-portal'), 'cp_view_articles', 'cp-article-view', 'cp_article_view_page');
     add_submenu_page('cp-dashboard', __('Categories', 'client-portal'), __('Categories', 'client-portal'), 'cp_manage_article_categories', 'cp-categories', 'cp_categories_page');
-    add_submenu_page(null, __('Pages', 'client-portal'), __('Pages', 'client-portal'), 'cp_manage_pages', 'cp-pages', 'cp_pages_page');
+    // Pages / Edit Page are hidden screens (parent null) whose real gate is
+    // cp_require_page_manager_access() / cp_user_can_edit_page() in their
+    // callbacks: Manager and Administrator-level accounts both need to open
+    // the list and the per-Page editor, while Home/About Us stay owner-only.
+    // Add Page remains strictly cp_manage_pages.
+    add_submenu_page(null, __('Pages', 'client-portal'), __('Pages', 'client-portal'), 'read', 'cp-pages', 'cp_pages_page');
     add_submenu_page(null, __('Add Page', 'client-portal'), __('Add Page', 'client-portal'), 'cp_manage_pages', 'cp-page-create', 'cp_page_create_page');
-    add_submenu_page(null, __('Edit Page', 'client-portal'), __('Edit Page', 'client-portal'), 'cp_manage_pages', 'cp-page-edit', 'cp_page_edit_page');
+    add_submenu_page(null, __('Edit Page', 'client-portal'), __('Edit Page', 'client-portal'), 'read', 'cp-page-edit', 'cp_page_edit_page');
     add_submenu_page('cp-dashboard', __('Users', 'client-portal'), __('Users', 'client-portal'), 'cp_manage_accounts', 'cp-users', 'cp_users_page');
     add_submenu_page('cp-dashboard', __('Analytics', 'client-portal'), __('Analytics', 'client-portal'), 'cp_view_analytics', 'cp-analytics', 'cp_analytics_page');
     // Activity Logs is a separate destination because Manager may review logs

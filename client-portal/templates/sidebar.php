@@ -43,6 +43,17 @@ $pages = [
             </a>
         <?php endif; ?>
     <?php endforeach; ?>
+
+    <?php if (cp_can_access_page_manager()) : ?>
+        <?php /* A minimal Pages entry point: Administrators who are not Managers
+           may reach the Pages Manager (and the Join / Staff editors it guards)
+           without gaining the broader cp_manage_pages capability that also
+           covers Add Page, Delete, and About Us navigation ordering. */ ?>
+        <a class="cp-nav-link <?php echo esc_attr(cp_is_active_page('cp-pages')); ?>" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>" aria-current="<?php echo esc_attr(cp_is_active_page('cp-pages') ? 'page' : 'false'); ?>" data-cp-nav-label="<?php esc_attr_e('Pages', 'client-portal'); ?>" title="<?php esc_attr_e('Pages', 'client-portal'); ?>">
+            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+            <span><?php esc_html_e('Pages', 'client-portal'); ?></span>
+        </a>
+    <?php endif; ?>
 </nav>
 <div class="cp-sidebar-foot">
     <i class="bi bi-shield-check" aria-hidden="true"></i>

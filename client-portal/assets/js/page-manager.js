@@ -14,6 +14,46 @@
     'use strict';
 
     document.addEventListener('DOMContentLoaded', function () {
+        /* ---- Access Restricted modal (shared by Pages Manager + editor) ----
+         * The Pages Manager's Edit action opens this for a Page the current
+         * account may not edit, and the editor route auto-opens the same modal
+         * when a direct URL is denied. The server remains the real boundary:
+         * this only explains the refusal without navigating into the editor.
+         */
+        (function initPageAccessModal() {
+            var accessModalElement = document.getElementById('cp-page-access-modal');
+            if (!accessModalElement) {
+                return;
+            }
+
+            function openAccessModal() {
+                if (!window.bootstrap || !window.bootstrap.Modal) {
+                    return false;
+                }
+                var modal = window.bootstrap.Modal.getOrCreateInstance(accessModalElement);
+                accessModalElement.addEventListener('shown.bs.modal', function () {
+                    var closeButton = accessModalElement.querySelector('[data-cp-page-access-close]');
+                    if (closeButton) {
+                        closeButton.focus({ preventScroll: true });
+                    }
+                }, { once: true });
+                modal.show();
+                return true;
+            }
+
+            document.querySelectorAll('[data-cp-page-edit][data-cp-page-can-edit="0"]').forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    if (openAccessModal()) {
+                        event.preventDefault();
+                    }
+                });
+            });
+
+            if ('1' === accessModalElement.getAttribute('data-cp-page-access-auto-open')) {
+                window.setTimeout(openAccessModal, 150);
+            }
+        }());
+
         var modalElement = document.getElementById('cp-about-nav-modal');
         if (!modalElement || !window.bootstrap || !window.bootstrap.Modal) {
             return;

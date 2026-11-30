@@ -316,3 +316,40 @@
         max-width: 160px;
     }
 }
+
+/* Access Restricted: the editor-route fallback card shown behind the shared
+   modal, so the refusal is still explained if the modal cannot open. */
+.cp-app .cp-page-access-denied-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 40px 28px;
+    text-align: center;
+}
+
+.cp-app .cp-page-access-denied-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    color: #35368f;
+    background: #eeeeff;
+    font-size: 22px;
+}
+
+.cp-app .cp-page-access-denied-card h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.cp-app .cp-page-access-denied-card p {
+    margin: 0 0 6px;
+    color: #667085;
+}
+

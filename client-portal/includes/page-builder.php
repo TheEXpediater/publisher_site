@@ -19,6 +19,7 @@ if (!defined('ABSPATH')) {
 define('CP_PAGE_MANAGED_META', '_cp_managed_page');
 define('CP_PAGE_BLOCKS_META', '_cp_page_blocks');
 define('CP_PAGE_ABOUT_NAV_META', '_cp_page_about_nav');
+define('CP_PAGE_DOCUMENT_META', '_cp_page_document');
 
 function cp_page_block_value($block, $key, $default = '')
 {
@@ -385,10 +386,34 @@ function cp_save_page_blocks($post_id, $blocks)
 }
 
 /**
- * The Staff page's Page Content tab edits one continuous Tiptap document
- * instead of separate Heading/Rich Text blocks (CLAUDE.md 33). This rebuilds
- * that document's initial HTML from the stored Heading/Rich Text blocks -
- * existing formatting, links and lists are kept as-is, never re-fabricated.
+ * Whether a managed Page's Page Content tab is one continuous Tiptap
+ * document rather than separate Heading/Rich Text blocks. True for every
+ * Page that owns a Staff Grid (the Staff page) and for Pages explicitly
+ * marked with CP_PAGE_DOCUMENT_META (the Join the Publication page) - the
+ * marker is set by the idempotent page seed, never by request data alone.
+ */
+function cp_page_uses_document_editor($post)
+{
+    $post = get_post($post);
+    if (!$post instanceof WP_Post || 'page' !== $post->post_type) {
+        return false;
+    }
+
+    if ('1' === get_post_meta($post->ID, CP_PAGE_DOCUMENT_META, true)) {
+        return true;
+    }
+
+    return cp_page_has_staff_grid(cp_get_page_blocks_for_editor($post));
+}
+
+/**
+ * The document-editor Pages' Page Content tab edits one continuous Tiptap
+ * document instead of separate Heading/Rich Text blocks (CLAUDE.md 33).
+ * This rebuilds that document's initial HTML from the stored Heading, Rich
+ * Text, and Divider blocks - existing formatting, links and lists are kept
+ * as-is, never re-fabricated. A Divider becomes a horizontal rule inside the
+ * document so it keeps its position in the reading order instead of being
+ * re-appended at the end of the page on save.
  *
  * Alignment is normally stored as the cp-align-* class on a paragraph; the
  * Tiptap TextAlign extension reads `style="text-align: ..."` instead, so the
@@ -400,6 +425,11 @@ function cp_page_content_document_html($blocks)
     $html = '';
     foreach (is_array($blocks) ? $blocks : [] as $block) {
         if (!is_array($block) || !isset($block['type'])) {
+            continue;
+        }
+
+        if ('divider' === $block['type']) {
+            $html .= '<hr>';
             continue;
         }
 
@@ -439,10 +469,11 @@ function cp_page_content_document_html($blocks)
 }
 
 /**
- * Every block that the Staff page's Tiptap document does not own (images,
- * buttons, dividers - and anything else added later). They are kept as-is in
+ * Every block that the document-editor Pages' Tiptap document does not own
+ * (images, buttons - and anything else added later). They are kept as-is in
  * a hidden field and re-appended after the document blocks on save, so the
- * single-document editor can never silently drop non-text content.
+ * single-document editor can never silently drop non-text content. Dividers
+ * are owned by the document (as horizontal rules) and stay in position.
  */
 function cp_page_preserved_blocks($blocks)
 {
@@ -451,7 +482,7 @@ function cp_page_preserved_blocks($blocks)
         if (!is_array($block) || !isset($block['type'])) {
             continue;
         }
-        if (in_array($block['type'], ['heading', 'richtext', 'staff_grid'], true)) {
+        if (in_array($block['type'], ['heading', 'richtext', 'divider', 'staff_grid'], true)) {
             continue;
         }
         $preserved[] = $block;

@@ -1013,6 +1013,13 @@ body.cp-builder-fullscreen-open #wp-link-wrap { z-index: 200100 !important; }
     overflow: hidden;
 }
 
+/* A preserved Button / CTA is edited in its own card under the document so
+   its link stays editable without becoming a second text-block editor. */
+.cp-app .cp-preserved-button {
+    margin-top: 20px;
+    overflow: hidden;
+}
+
 .cp-app .cp-page-content-document .cp-doc-workspace {
     padding: 26px 24px 34px;
     background: #f9fafb;

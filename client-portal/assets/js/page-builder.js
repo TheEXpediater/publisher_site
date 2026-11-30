@@ -2209,27 +2209,33 @@
         form.addEventListener('change', markDirty);
 
         form.addEventListener('submit', function () {
-            if (form.hasAttribute('data-cp-staff-page')) {
+            // Document-editor Pages serialize themselves from the Tiptap
+            // document (serializeDocumentPage below), never from the block
+            // canvas - which those Pages do not render.
+            if (form.hasAttribute('data-cp-document-page')) {
                 return;
             }
             serializeBlocks();
         });
 
         /* ------------------------------------------------------------------
-         * Staff page: dedicated Page Content document + Staff Grid workspace
+         * Document-editor Pages: dedicated Page Content document (+ Staff Grid)
          *
-         * The Staff page is not edited as independent Heading/Rich Text/Staff
-         * Grid blocks. Its Page Content tab is one Tiptap document (the same
-         * shared bundle Create Article uses); its Staff Grid tab is a
-         * standalone section/profile manager. On save both are serialized back
-         * into the existing block contract, so the frontend renderer and the
-         * stored _cp_page_blocks data stay unchanged.
+         * Join the Publication and the Staff page are not edited as independent
+         * Heading/Rich Text blocks. Their Page Content tab is one Tiptap
+         * document (the same shared bundle Create Article uses). The Staff page
+         * additionally has a standalone Staff Grid tab and section/profile
+         * manager. On save the document is serialized back into the existing
+         * block contract, so the frontend renderer and the stored
+         * _cp_page_blocks data stay unchanged.
          * ---------------------------------------------------------------- */
 
-        var staffPageMode = form.hasAttribute('data-cp-staff-page');
-        if (!staffPageMode) {
+        var documentMode = form.hasAttribute('data-cp-document-page');
+        if (!documentMode) {
             return;
         }
+
+        var hasStaffGrid = form.hasAttribute('data-cp-staff-page');
 
         var docMount = form.querySelector('[data-cp-content-document]');
         var docToolbar = form.querySelector('[data-cp-doc-toolbar]');
@@ -2535,7 +2541,7 @@
                 docEditor = window.CPCreateEditor.create({
                     element: docMount,
                     content: initialDocumentHtml(),
-                    placeholder: 'Write the page introduction...',
+                    placeholder: 'Write the page content...',
                     label: 'Page content',
                     onUpdate: function () {
                         refreshDocToolbar();
@@ -2593,6 +2599,13 @@
                     return;
                 }
                 var tag = node.tagName.toLowerCase();
+                // A horizontal rule in the document is the existing Divider
+                // block, kept at its position in the reading order.
+                if ('hr' === tag) {
+                    flush();
+                    blocks.push({ type: 'divider', size: 'medium' });
+                    return;
+                }
                 if (/^h[1-6]$/.test(tag)) {
                     flush();
                     if (!node.textContent.trim() && !node.querySelector('img')) {
@@ -2675,9 +2688,11 @@
             return people;
         }
 
-        function serializeStaffPage() {
+        function serializeDocumentPage() {
             var blocks = documentHtmlToBlocks(currentDocumentHtml());
-            blocks.push({ type: 'staff_grid', sections: readStaffSections(), people: readStaffPeople() });
+            if (hasStaffGrid) {
+                blocks.push({ type: 'staff_grid', sections: readStaffSections(), people: readStaffPeople() });
+            }
 
             var preserved = [];
             try {
@@ -2686,6 +2701,18 @@
                 preserved = [];
             }
             if (Array.isArray(preserved)) {
+                // The preserved Button / CTA stays in its own card in the Page
+                // Content tab (the document cannot represent it), so apply any
+                // edits made there before the page is serialized.
+                form.querySelectorAll('[data-cp-preserved-block]').forEach(function (card) {
+                    var index = parseInt(card.getAttribute('data-cp-preserved-index'), 10);
+                    if (isNaN(index) || !preserved[index]) {
+                        return;
+                    }
+                    card.querySelectorAll('[data-cp-preserved-field]').forEach(function (field) {
+                        preserved[index][field.getAttribute('data-cp-preserved-field')] = field.value;
+                    });
+                });
                 blocks = blocks.concat(preserved);
             }
 
@@ -2983,7 +3010,7 @@
         updateStaffCounts();
 
         form.addEventListener('submit', function () {
-            serializeStaffPage();
+            serializeDocumentPage();
         });
     });
 }());
