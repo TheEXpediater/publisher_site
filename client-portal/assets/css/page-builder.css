@@ -439,6 +439,7 @@
 
 .cp-app .cp-staff-person-delete {
     position: absolute;
+    z-index: 2;
     top: 8px;
     right: 8px;
     width: 28px;
@@ -446,12 +447,23 @@
     display: grid;
     place-items: center;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, .5);
+    border: 1px solid rgba(255, 255, 255, .65);
     border-radius: 50%;
     color: #fff;
-    background: rgba(180, 35, 24, .92);
+    background: rgba(180, 35, 24, .94);
+    box-shadow: 0 2px 8px rgba(16, 24, 40, .28);
     font-size: 12px;
+    line-height: 1;
     cursor: pointer;
+}
+
+.cp-app .cp-staff-person-delete:hover {
+    background: #b42318;
+}
+
+.cp-app .cp-staff-person-delete:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 .cp-app .cp-staff-person-delete[hidden],

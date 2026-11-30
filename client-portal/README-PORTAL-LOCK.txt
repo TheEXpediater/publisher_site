@@ -341,3 +341,9 @@ Version 3.8.5 single-article alignment refinement:
 - Section three-dot menus keep Rearrange, Add Profile, and Delete Section. Add Section opens a small modal for a new empty section with duplicate-name validation. Every profile card has its own always-available Delete action with a name-specific confirmation.
 - Page Details, Page Content, and Staff Grid share one Save Changes action; tab switching preserves unsaved work.
 - No changes to the 26 production Staff records, page IDs, attachment references, public Staff layout, About Us/Join content, article editor, or login security.
+
+3.15.1 Staff Grid delete control on every profile
+- Fixes the Staff Grid profile X control: section initialization was hiding every delete button as part of leaving Rearrangement mode, so only newly added unsaved cards kept their X.
+- The X is now always rendered and always visible on every saved and new profile card in every section, with no Rearrange step required, while drag handles and Move Left/Right stay tied to Rearrangement mode.
+- X keeps its name-specific aria-label and title (updated on rename), stops event propagation, and deletes only that profile after confirmation; the removal persists only on Save Changes and never deletes the media attachment.
+- No changes to page content, the 26 production Staff records, public Staff layout, Pages Manager, article editor, or login security.

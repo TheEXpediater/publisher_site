@@ -910,6 +910,7 @@
             var deleteButton = card.querySelector('[data-cp-staff-delete-card]');
             if (deleteButton) {
                 deleteButton.setAttribute('aria-label', 'Delete ' + displayName);
+                deleteButton.setAttribute('title', 'Delete ' + displayName);
             }
             var leftButton = card.querySelector('[data-cp-staff-move-left]');
             var rightButton = card.querySelector('[data-cp-staff-move-right]');
@@ -1050,8 +1051,10 @@
             if (done) {
                 done.hidden = !editing;
             }
+            // The profile X stays visible on every card, in every mode: it is
+            // the single-profile delete control, not a rearrangement tool.
             section.querySelectorAll('[data-cp-staff-delete-card]').forEach(function (button) {
-                button.hidden = !editing;
+                button.hidden = false;
             });
             section.querySelectorAll('[data-cp-staff-drag]').forEach(function (handle) {
                 handle.hidden = !editing;
@@ -1285,17 +1288,18 @@
             var name = nameField && nameField.value.trim() ? nameField.value.trim() : 'this profile';
             var remove = function () {
                 var section = staffSectionOf(card);
-                var editButton = card.querySelector('[data-cp-staff-edit-card]');
                 card.remove();
                 if (section) {
                     reflowStaffRows(section);
                     var done = section.querySelector('[data-cp-staff-section-done]');
                     if (done && !done.hidden) {
                         done.focus({ preventScroll: true });
+                    } else {
+                        var menuToggle = section.querySelector('[data-cp-staff-section-menu]');
+                        if (menuToggle) {
+                            menuToggle.focus({ preventScroll: true });
+                        }
                     }
-                }
-                if (editButton) {
-                    editButton.focus({ preventScroll: true });
                 }
                 markDirty();
             };
