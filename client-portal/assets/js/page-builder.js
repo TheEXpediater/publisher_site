@@ -2416,6 +2416,11 @@
             if (!docMount) {
                 return;
             }
+            if (docFallback) {
+                docFallback.addEventListener('input', function () {
+                    docFallbackEdited = true;
+                });
+            }
             if (!window.CPCreateEditor || 'function' !== typeof window.CPCreateEditor.create) {
                 enableDocFallback();
                 return;
@@ -2451,11 +2456,6 @@
             if (docFallback) {
                 docFallback.hidden = true;
             }
-            if (docFallback) {
-                docFallback.addEventListener('input', function () {
-                    docFallbackEdited = true;
-                });
-            }
             bindDocToolbar();
             refreshDocToolbar();
         }
@@ -2489,6 +2489,9 @@
                 var tag = node.tagName.toLowerCase();
                 if (/^h[1-6]$/.test(tag)) {
                     flush();
+                    if (!node.textContent.trim() && !node.querySelector('img')) {
+                        return;
+                    }
                     var heading = {
                         type: 'heading',
                         level: parseInt(tag.charAt(1), 10),
@@ -2499,6 +2502,11 @@
                         heading.align = align;
                     }
                     blocks.push(heading);
+                    return;
+                }
+                // Empty paragraphs are layout noise, not content - skipping
+                // them keeps the save from failing on a blank rich-text block.
+                if (!node.textContent.trim() && !node.querySelector('img, hr, table')) {
                     return;
                 }
                 buffer += node.outerHTML;
