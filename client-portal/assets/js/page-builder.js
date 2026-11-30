@@ -56,7 +56,7 @@
             }, 180);
         }
 
-        function showPortalToast(message, type) {
+        function showPortalToast(message, type, key) {
             type = type || 'info';
             var region = document.querySelector('.cp-toast-region');
             if (!region) {
@@ -65,6 +65,13 @@
                 region.setAttribute('aria-label', 'Portal notifications');
                 (document.querySelector('.cp-app') || document.body).appendChild(region);
             }
+            if (key) {
+                region.querySelectorAll('[data-cp-toast-key="' + key + '"]').forEach(function (existing) {
+                    if (existing.parentNode) {
+                        existing.parentNode.removeChild(existing);
+                    }
+                });
+            }
             var toast = document.createElement('div');
             toast.className = 'cp-toast cp-toast-' + type;
             toast.setAttribute('role', 'status');
@@ -72,6 +79,9 @@
             toast.setAttribute('aria-atomic', 'true');
             toast.setAttribute('data-cp-toast', '');
             toast.setAttribute('data-cp-toast-delay', '4000');
+            if (key) {
+                toast.setAttribute('data-cp-toast-key', key);
+            }
             var icon = document.createElement('span');
             icon.className = 'cp-toast-icon';
             icon.setAttribute('aria-hidden', 'true');
@@ -1454,7 +1464,7 @@
             if (event.target.closest('[data-cp-staff-section-rearrange]') && section) {
                 closeStaffSectionMenus();
                 setStaffSectionEditing(section, true);
-                showPortalToast('Rearrangement mode enabled. Drag profiles to change their order.', 'info');
+                showPortalToast('Rearrangement mode enabled. Drag profiles to change their order.', 'info', 'staff-rearrange');
                 var doneButton = section.querySelector('[data-cp-staff-section-done]');
                 if (doneButton) {
                     doneButton.focus({ preventScroll: true });
