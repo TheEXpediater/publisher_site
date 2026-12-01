@@ -147,8 +147,8 @@
             var status = statusSelect.value;
             if ('publish' === status) {
                 saveLabel.textContent = 'edit' === editorMode ? 'Update Article' : 'Publish Article';
-            } else if ('private' === status) {
-                saveLabel.textContent = 'Save Private Article';
+            } else if ('pending' === status) {
+                saveLabel.textContent = 'Submit for Review';
             } else {
                 saveLabel.textContent = 'edit' === editorMode ? 'Save Changes' : 'Save Draft';
             }
@@ -407,7 +407,7 @@
                 authorDisplayText.textContent = name;
             }
             if (authorHelp) {
-                authorHelp.textContent = 'custom' === mode ? 'Typed author name' : 'Linked to a WordPress account';
+                authorHelp.textContent = 'custom' === mode ? 'Typed author name' : 'Linked to a portal author profile';
             }
             if (authorAvatar) {
                 if ('custom' === mode) {
@@ -438,7 +438,7 @@
                 return;
             }
             pendingAuthor = author;
-            authorConfirmElement.querySelector('[data-cp-author-confirm-type]').textContent = 'custom' === author.mode ? 'Typed author' : 'WordPress account';
+            authorConfirmElement.querySelector('[data-cp-author-confirm-type]').textContent = 'custom' === author.mode ? 'Typed author' : 'Portal author';
             authorConfirmElement.querySelector('[data-cp-author-confirm-name]').textContent = author.name;
             var roleRow = authorConfirmElement.querySelector('[data-cp-author-confirm-role-row]');
             var roleValue = authorConfirmElement.querySelector('[data-cp-author-confirm-role]');
@@ -1828,7 +1828,9 @@
                         alt: imageAttrs.alt || '',
                         caption: imageAttrs.caption || '',
                         align: IMAGE_ALIGNMENTS.indexOf(imageAttrs.align) !== -1 ? imageAttrs.align : '',
-                        layout: IMAGE_LAYOUTS.indexOf(imageAttrs.layout) !== -1 ? imageAttrs.layout : ''
+                        layout: IMAGE_LAYOUTS.indexOf(imageAttrs.layout) !== -1 ? imageAttrs.layout : '',
+                        // Drag-resized width in pixels; 0 means never resized.
+                        width: Number(imageAttrs.width) || 0
                     });
                     return;
                 }

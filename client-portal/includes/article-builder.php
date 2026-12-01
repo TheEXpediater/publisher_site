@@ -564,6 +564,8 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
                 'caption' => sanitize_text_field(cp_article_block_value($block, 'caption')),
                 'align' => $align,
                 'layout' => $layout,
+                // Drag-resized width in pixels; 0 keeps the original rendering.
+                'width' => cp_sanitize_image_width(cp_article_block_value($block, 'width')),
             ];
 
             if ('media' === $source && $require_content && (!$image['attachment_id'] || !wp_attachment_is_image($image['attachment_id']))) {
@@ -701,15 +703,25 @@ function cp_article_blocks_to_editor_html($blocks)
             if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
                 $layout = '';
             }
+            /*
+             * A saved drag width is handed back to the editor as data-width
+             * plus an inline pixel width, so reopening a draft restores the
+             * size the author chose. The style is built from a clamped integer
+             * only - never from submitted CSS.
+             */
+            $width = cp_sanitize_image_width(isset($block['width']) ? $block['width'] : 0);
             $html[] = sprintf(
-                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s" data-align="%6$s" data-layout="%7$s"><img src="%3$s" alt="%4$s" loading="lazy"></div>',
+                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s" data-align="%6$s" data-layout="%7$s" data-width="%8$d"%9$s><img src="%3$s" alt="%4$s" loading="lazy"%10$s></div>',
                 esc_attr($source),
                 $attachment_id,
                 esc_url($url),
                 esc_attr(isset($block['alt']) ? $block['alt'] : ''),
                 esc_attr(isset($block['caption']) ? $block['caption'] : ''),
                 esc_attr($align),
-                esc_attr($layout)
+                esc_attr($layout),
+                $width,
+                $width > 0 ? ' style="' . esc_attr('width:' . $width . 'px;max-width:100%;') . '"' : '',
+                $width > 0 ? ' style="' . esc_attr('width:' . $width . 'px;height:auto;max-width:100%;') . '"' : ''
             );
             continue;
         }

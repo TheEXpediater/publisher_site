@@ -23,11 +23,13 @@ if (!defined('ABSPATH')) {
  * Post statuses the Author's own workspace may show.
  *
  * These are the author's own records only, so unpublished work is included.
- * `trash` and `auto-draft` are deliberately excluded.
+ * `trash` and `auto-draft` are deliberately excluded, and so is WordPress
+ * `private`: it left the portal's editorial workflow (Draft, Pending Review,
+ * Published) and must not resurface as an Author workspace filter.
  */
 function cp_my_articles_statuses()
 {
-    return ['publish', 'draft', 'pending', 'private'];
+    return ['publish', 'draft', 'pending'];
 }
 
 /**

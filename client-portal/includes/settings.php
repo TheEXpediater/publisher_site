@@ -73,7 +73,6 @@ function cp_default_status_field()
     <select class="form-select" id="cp-default-status" name="cp_portal_settings[default_status]">
         <option value="draft" <?php selected($settings['default_status'], 'draft'); ?>><?php esc_html_e('Draft', 'client-portal'); ?></option>
         <option value="publish" <?php selected($settings['default_status'], 'publish'); ?>><?php esc_html_e('Published', 'client-portal'); ?></option>
-        <option value="private" <?php selected($settings['default_status'], 'private'); ?>><?php esc_html_e('Private', 'client-portal'); ?></option>
     </select>
     <?php
 }

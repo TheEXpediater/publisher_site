@@ -615,10 +615,19 @@ function cp_dashboard_statistics($author_id = 0, $include_site_totals = true)
     ];
 }
 
+/*
+ * The portal's editorial workflow is Draft, Pending Review, Published.
+ *
+ * WordPress `private` is deliberately absent: it is no longer a selectable or
+ * filterable status in the portal, so a crafted request can never move a story
+ * into it. Existing Private records are untouched and still read through the
+ * privileged Article Library listing (see cp_article_library_visible_statuses())
+ * and the normal WordPress admin, but they are not part of this workflow.
+ */
 function cp_sanitize_status($status, $fallback = 'draft')
 {
     $status = sanitize_key($status);
-    return in_array($status, ['draft', 'publish', 'private'], true) ? $status : $fallback;
+    return in_array($status, ['draft', 'pending', 'publish'], true) ? $status : $fallback;
 }
 
 function cp_is_author_portal_user($user = null)
@@ -1129,6 +1138,27 @@ function cp_get_article_author_editor_data($post = null)
         'display_name' => $display_name,
         'can_edit' => cp_can_assign_article_author(),
     ];
+}
+
+/**
+ * Clamp an author-chosen image width to a safe pixel range.
+ *
+ * Images are resized by dragging handles in the document editor. The stored
+ * value is a plain integer: the renderer never receives arbitrary CSS, an
+ * absolute position, or a unit. 0 means "never resized", which keeps every
+ * article saved before this feature on its original full-width rendering.
+ */
+function cp_sanitize_image_width($width)
+{
+    $width = absint($width);
+
+    if ($width <= 0) {
+        return 0;
+    }
+
+    // 80px stays usable; 2400px exceeds any supported content column, and the
+    // frontend `max-width: 100%` rule keeps the rendered image responsive.
+    return max(80, min(2400, $width));
 }
 
 function cp_status_badge_class($status)

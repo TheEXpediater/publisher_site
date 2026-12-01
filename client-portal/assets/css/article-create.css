@@ -398,6 +398,47 @@
 .cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-break img {
     width: 100%;
 }
+/*
+ * Drag-to-resize controls. The frame wraps only the picture so the four
+ * corner handles sit on the image's own corners regardless of the chosen
+ * alignment or text layout. Handles are editor-only UI: they are never
+ * serialized into the article and never appear on the public site.
+ */
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    line-height: 0;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-handle {
+    display: none;
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--cp-primary);
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, .25);
+    z-index: 3;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].is-selected .cp-image-handle,
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].ProseMirror-selectednode .cp-image-handle {
+    display: block;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-handle-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] .cp-image-handle-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].is-resizing {
+    outline: 2px solid var(--cp-primary);
+    outline-offset: 3px;
+}
+body.cp-image-resizing {
+    cursor: nwse-resize;
+    user-select: none;
+}
 .cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap {
     clear: none;
     width: min(46%, 300px);

@@ -1220,7 +1220,7 @@
             }
 
             pendingAuthor = author;
-            authorConfirmElement.querySelector('[data-cp-author-confirm-type]').textContent = 'custom' === author.mode ? 'Typed author' : 'WordPress account';
+            authorConfirmElement.querySelector('[data-cp-author-confirm-type]').textContent = 'custom' === author.mode ? 'Typed author' : 'Portal author';
             authorConfirmElement.querySelector('[data-cp-author-confirm-name]').textContent = author.name;
             var roleRow = authorConfirmElement.querySelector('[data-cp-author-confirm-role-row]');
             var roleValue = authorConfirmElement.querySelector('[data-cp-author-confirm-role]');
@@ -1321,7 +1321,7 @@
                         authorUserId.value = pendingAuthor.userId;
                         authorCustom.value = '';
                         if (authorHelp) {
-                            authorHelp.textContent = 'Linked to a WordPress account';
+                            authorHelp.textContent = 'Linked to a portal author profile';
                         }
                     } else {
                         authorCustom.value = pendingAuthor.name;

@@ -22,9 +22,33 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 // the existing article block contract.
 var IMAGE_ALIGNMENTS = ['left', 'center', 'right'];
 var IMAGE_LAYOUTS = ['inline', 'wrap', 'break'];
+// Drag-resize bounds, mirrored by cp_sanitize_image_width() on the server.
+var IMAGE_MIN_WIDTH = 80;
+var IMAGE_MAX_WIDTH = 2400;
 
 function acceptedValue(value, allowed) {
     return allowed.indexOf(value) !== -1 ? value : '';
+}
+
+function sanitizeImageWidth(value) {
+    var width = parseInt(value, 10);
+    if (!isFinite(width) || width <= 0) {
+        return 0;
+    }
+    return Math.max(IMAGE_MIN_WIDTH, Math.min(IMAGE_MAX_WIDTH, width));
+}
+
+function imageClasses(attrs) {
+    var classes = ['cp-editor-image'];
+    var align = acceptedValue(attrs.align, IMAGE_ALIGNMENTS);
+    var layout = acceptedValue(attrs.layout, IMAGE_LAYOUTS);
+    if (align) {
+        classes.push('cp-image-align-' + align);
+    }
+    if (layout) {
+        classes.push('cp-image-layout-' + layout);
+    }
+    return classes.join(' ');
 }
 
 /*
@@ -53,6 +77,15 @@ var CpImage = Node.create({
             layout: {
                 default: '',
                 parseHTML: function (element) { return acceptedValue(element.getAttribute('data-layout') || '', IMAGE_LAYOUTS); }
+            },
+            /*
+             * The width an author chose by dragging a resize handle. 0 means
+             * "never resized", which keeps old articles on their original
+             * full-width rendering.
+             */
+            width: {
+                default: 0,
+                parseHTML: function (element) { return sanitizeImageWidth(element.getAttribute('data-width')); }
             }
         };
     },
@@ -61,15 +94,13 @@ var CpImage = Node.create({
         var attrs = props.node.attrs || {};
         var align = acceptedValue(attrs.align, IMAGE_ALIGNMENTS);
         var layout = acceptedValue(attrs.layout, IMAGE_LAYOUTS);
-        var classes = ['cp-editor-image'];
-        if (align) {
-            classes.push('cp-image-align-' + align);
-        }
-        if (layout) {
-            classes.push('cp-image-layout-' + layout);
+        var width = sanitizeImageWidth(attrs.width);
+        var imgAttributes = { src: attrs.url || '', alt: attrs.alt || '', loading: 'lazy' };
+        if (width) {
+            imgAttributes.style = 'width:' + width + 'px;height:auto;max-width:100%;';
         }
         return ['div', {
-            class: classes.join(' '),
+            class: imageClasses(attrs),
             'data-cp-block': 'image',
             'data-source': attrs.source || 'media',
             'data-attachment-id': String(attrs.attachmentId || 0),
@@ -77,8 +108,180 @@ var CpImage = Node.create({
             'data-alt': attrs.alt || '',
             'data-caption': attrs.caption || '',
             'data-align': align,
-            'data-layout': layout
-        }, ['img', { src: attrs.url || '', alt: attrs.alt || '', loading: 'lazy' }]];
+            'data-layout': layout,
+            'data-width': String(width)
+        }, ['img', imgAttributes]];
+    },
+    /*
+     * Editing-only rendering. Every image gets a frame that wraps just the
+     * picture so the four corner handles sit on the image's own corners, and
+     * the handles are only revealed while the node is the current selection.
+     * Handles live purely in the editor DOM: they are never attributes, never
+     * serialized, and therefore never reach the saved article HTML.
+     */
+    addNodeView: function () {
+        return function (props) {
+            var view = props.view;
+            var getPos = props.getPos;
+            var currentNode = props.node;
+            var liveWidth = 0;
+
+            var dom = document.createElement('div');
+            var frame = document.createElement('span');
+            var img = document.createElement('img');
+
+            frame.className = 'cp-image-frame';
+            img.className = 'cp-image-media';
+            img.loading = 'lazy';
+            img.setAttribute('draggable', 'false');
+            frame.appendChild(img);
+            dom.appendChild(frame);
+
+            ['nw', 'ne', 'sw', 'se'].forEach(function (corner) {
+                var handle = document.createElement('span');
+                handle.className = 'cp-image-handle cp-image-handle-' + corner;
+                handle.setAttribute('data-cp-image-handle', corner);
+                handle.setAttribute('aria-hidden', 'true');
+                frame.appendChild(handle);
+                handle.addEventListener('pointerdown', function (event) {
+                    beginResize(event, corner);
+                });
+            });
+
+            function applyNode(node) {
+                currentNode = node;
+                var attrs = node.attrs || {};
+                var width = sanitizeImageWidth(attrs.width);
+                var align = acceptedValue(attrs.align, IMAGE_ALIGNMENTS);
+                var layout = acceptedValue(attrs.layout, IMAGE_LAYOUTS);
+
+                /*
+                 * Rebuild the layout classes without losing the selection and
+                 * resize markers ProseMirror and this node view add at runtime.
+                 */
+                var preserved = [];
+                ['is-selected', 'is-resizing', 'ProseMirror-selectednode'].forEach(function (marker) {
+                    if (dom.classList.contains(marker)) {
+                        preserved.push(marker);
+                    }
+                });
+                dom.className = imageClasses(attrs) + (preserved.length ? ' ' + preserved.join(' ') : '');
+                dom.setAttribute('data-cp-block', 'image');
+                dom.setAttribute('data-source', attrs.source || 'media');
+                dom.setAttribute('data-align', align);
+                dom.setAttribute('data-layout', layout);
+                dom.setAttribute('data-width', String(width));
+                dom.style.width = width ? width + 'px' : '';
+
+                if (img.getAttribute('src') !== (attrs.url || '')) {
+                    img.setAttribute('src', attrs.url || '');
+                }
+                img.setAttribute('alt', attrs.alt || '');
+                img.style.width = width ? width + 'px' : '';
+                img.style.height = width ? 'auto' : '';
+                img.style.maxWidth = width ? '100%' : '';
+            }
+
+            function pageWidth() {
+                var root = view && view.dom ? view.dom : null;
+                if (!root) {
+                    return IMAGE_MAX_WIDTH;
+                }
+                var available = root.clientWidth;
+                var styles = window.getComputedStyle(root);
+                available -= (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+                return Math.max(IMAGE_MIN_WIDTH, Math.floor(available) || IMAGE_MIN_WIDTH);
+            }
+
+            function beginResize(event, corner) {
+                if ('mouse' === event.pointerType && 0 !== event.button) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+
+                var startX = event.clientX;
+                var measured = img.getBoundingClientRect().width;
+                var startWidth = Math.round(measured || sanitizeImageWidth(currentNode.attrs.width));
+                if (!startWidth) {
+                    return;
+                }
+                // East corners grow with a rightward drag, west corners with a
+                // leftward one. The page never allows overflow past the column.
+                var direction = -1 !== corner.indexOf('e') ? 1 : -1;
+                var limit = Math.max(startWidth, pageWidth());
+                liveWidth = startWidth;
+
+                dom.classList.add('is-resizing');
+                document.body.classList.add('cp-image-resizing');
+
+                function onMove(moveEvent) {
+                    var next = startWidth + (moveEvent.clientX - startX) * direction;
+                    next = Math.round(Math.max(IMAGE_MIN_WIDTH, Math.min(next, limit)));
+                    liveWidth = next;
+                    img.style.width = next + 'px';
+                    img.style.height = 'auto';
+                    img.style.maxWidth = '100%';
+                    dom.style.width = next + 'px';
+                }
+
+                function onEnd() {
+                    document.removeEventListener('pointermove', onMove);
+                    document.removeEventListener('pointerup', onEnd);
+                    document.removeEventListener('pointercancel', onEnd);
+                    dom.classList.remove('is-resizing');
+                    document.body.classList.remove('cp-image-resizing');
+
+                    if (!liveWidth || Math.abs(liveWidth - startWidth) < 1) {
+                        return;
+                    }
+                    var position = 'function' === typeof getPos ? getPos() : null;
+                    if ('number' !== typeof position) {
+                        return;
+                    }
+                    /*
+                     * One transaction per completed resize, so a drag is a
+                     * single undo step instead of one per pointer movement.
+                     */
+                    view.dispatch(view.state.tr.setNodeMarkup(
+                        position,
+                        undefined,
+                        Object.assign({}, currentNode.attrs, { width: liveWidth })
+                    ));
+                    view.focus();
+                }
+
+                document.addEventListener('pointermove', onMove);
+                document.addEventListener('pointerup', onEnd);
+                document.addEventListener('pointercancel', onEnd);
+            }
+
+            applyNode(props.node);
+
+            return {
+                dom: dom,
+                update: function (node) {
+                    if (node.type !== currentNode.type) {
+                        return false;
+                    }
+                    applyNode(node);
+                    return true;
+                },
+                selectNode: function () {
+                    dom.classList.add('is-selected');
+                },
+                deselectNode: function () {
+                    dom.classList.remove('is-selected');
+                },
+                ignoreMutation: function () {
+                    return true;
+                },
+                stopEvent: function (event) {
+                    var target = event.target;
+                    return !!target && 'function' === typeof target.hasAttribute && target.hasAttribute('data-cp-image-handle');
+                }
+            };
+        };
     }
 });
 

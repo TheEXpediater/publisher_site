@@ -44,7 +44,6 @@ $article_status_labels = [
     'publish' => __('Published', 'client-portal'),
     'draft' => __('Draft', 'client-portal'),
     'pending' => __('Pending Review', 'client-portal'),
-    'private' => __('Private', 'client-portal'),
 ];
 ?>
 <?php cp_render_admin_notice($notice); ?>

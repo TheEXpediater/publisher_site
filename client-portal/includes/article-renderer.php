@@ -90,10 +90,30 @@ function cp_render_article_image_block($block)
     $caption = isset($block['caption']) ? $block['caption'] : '';
     $source = isset($block['source']) ? $block['source'] : 'media';
 
+    /*
+     * A drag-resized width is a validated integer from cp_sanitize_image_width().
+     * It is applied as an inline pixel width with `height: auto` and
+     * `max-width: 100%`, so the published article respects the author's chosen
+     * size while still shrinking inside a narrow viewport instead of forcing
+     * a horizontal scrollbar. Records saved before resizing existed have a
+     * width of 0 and render exactly as before.
+     */
+    $width = cp_sanitize_image_width(isset($block['width']) ? $block['width'] : 0);
+    $image_style = $width > 0 ? 'width:' . $width . 'px;height:auto;max-width:100%;' : '';
+
     if ('media' === $source) {
-        $image = wp_get_attachment_image(absint(isset($block['attachment_id']) ? $block['attachment_id'] : 0), 'large', false, ['alt' => $alt]);
+        $image_attributes = ['alt' => $alt];
+        if ('' !== $image_style) {
+            $image_attributes['style'] = $image_style;
+        }
+        $image = wp_get_attachment_image(absint(isset($block['attachment_id']) ? $block['attachment_id'] : 0), 'large', false, $image_attributes);
     } else {
-        $image = sprintf('<img src="%1$s" alt="%2$s" loading="lazy">', esc_url(isset($block['url']) ? $block['url'] : ''), esc_attr($alt));
+        $image = sprintf(
+            '<img src="%1$s" alt="%2$s" loading="lazy"%3$s>',
+            esc_url(isset($block['url']) ? $block['url'] : ''),
+            esc_attr($alt),
+            '' !== $image_style ? ' style="' . esc_attr($image_style) . '"' : ''
+        );
     }
 
     if (empty($image)) {
@@ -122,8 +142,14 @@ function cp_render_article_image_block($block)
         $figure_classes .= ' cp-image-layout-' . $layout;
     }
 
+    /*
+     * The figure follows the saved width so alignment (centred/right) and the
+     * wrap float still relate to the picture's real box, not to the full column.
+     */
+    $figure_style = $width > 0 ? ' style="' . esc_attr('width:' . $width . 'px;max-width:100%;') . '"' : '';
+
     $caption_html = '' !== $caption ? '<figcaption>' . esc_html($caption) . '</figcaption>' : '';
-    return '<figure class="' . esc_attr($figure_classes) . '">' . $image . $caption_html . '</figure>';
+    return '<figure class="' . esc_attr($figure_classes) . '"' . $figure_style . '>' . $image . $caption_html . '</figure>';
 }
 
 function cp_render_article_video_block($block)

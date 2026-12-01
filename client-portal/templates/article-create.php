@@ -166,7 +166,6 @@ $highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_
                                 <option value="draft" <?php selected($status, 'draft'); ?>><?php esc_html_e('Draft', 'client-portal'); ?></option>
                                 <?php if (cp_can_publish_directly()) : ?>
                                     <option value="publish" <?php selected($status, 'publish'); ?>><?php esc_html_e('Published', 'client-portal'); ?></option>
-                                    <option value="private" <?php selected($status, 'private'); ?>><?php esc_html_e('Private', 'client-portal'); ?></option>
                                 <?php endif; ?>
                             </select>
                             <p class="cp-field-help">
@@ -247,7 +246,7 @@ $highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_
                             </span>
                             <div class="cp-author-identity">
                                 <strong data-cp-author-display-text><?php echo esc_html($author_display_name); ?></strong>
-                                <small data-cp-author-help><?php echo esc_html('custom' === $author_mode ? __('Typed author name', 'client-portal') : __('Linked to a WordPress account', 'client-portal')); ?></small>
+                                <small data-cp-author-help><?php echo esc_html('custom' === $author_mode ? __('Typed author name', 'client-portal') : __('Linked to a portal author profile', 'client-portal')); ?></small>
                             </div>
                             <button type="button" class="cp-link-button" data-cp-author-edit <?php disabled(!$can_edit_author); ?> title="<?php echo esc_attr($can_edit_author ? __('Change the article author', 'client-portal') : __('Only editors and administrators may change the author.', 'client-portal')); ?>"><?php esc_html_e('Change', 'client-portal'); ?></button>
                         </div>
@@ -481,7 +480,7 @@ $highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_
                     <label class="cp-label" for="cp-author-custom-input"><?php esc_html_e('Author display name', 'client-portal'); ?></label>
                     <input type="text" class="cp-input" id="cp-author-custom-input" maxlength="200" value="<?php echo esc_attr($author_custom); ?>" placeholder="<?php esc_attr_e('Example: Alvin Paul Soriano | Liza Asdasd', 'client-portal'); ?>" data-cp-author-custom-input>
                     <div class="cp-field-error" data-cp-author-custom-error hidden><?php esc_html_e('Enter an author name.', 'client-portal'); ?></div>
-                    <div class="cp-author-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('A typed author is display-only and may not have a WordPress account, profile, or login access.', 'client-portal'); ?></span></div>
+                    <div class="cp-author-warning"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('A typed author is display-only. No author profile or login access is created for this name.', 'client-portal'); ?></span></div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-author-review-custom><?php esc_html_e('Review Author', 'client-portal'); ?></button></div>
             </div></div>
@@ -489,7 +488,7 @@ $highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_
         <div class="modal fade cp-modal" id="cp-author-confirm-modal" tabindex="-1" aria-labelledby="cp-author-confirm-title" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
                 <div class="modal-header"><div><p class="cp-eyebrow mb-1"><?php esc_html_e('Confirmation', 'client-portal'); ?></p><h2 class="modal-title" id="cp-author-confirm-title"><?php esc_html_e('Confirm Author Change', 'client-portal'); ?></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<?php esc_attr_e('Close', 'client-portal'); ?>"></button></div>
-                <div class="modal-body"><dl class="cp-confirm-summary"><div><dt><?php esc_html_e('Author type', 'client-portal'); ?></dt><dd data-cp-author-confirm-type></dd></div><div><dt><?php esc_html_e('Author name', 'client-portal'); ?></dt><dd data-cp-author-confirm-name></dd></div><div data-cp-author-confirm-role-row><dt><?php esc_html_e('Account role', 'client-portal'); ?></dt><dd data-cp-author-confirm-role></dd></div></dl><div class="cp-author-warning" data-cp-author-confirm-warning hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('This name will appear as the author, but it will not create or link a WordPress account.', 'client-portal'); ?></span></div></div>
+                <div class="modal-body"><dl class="cp-confirm-summary"><div><dt><?php esc_html_e('Author type', 'client-portal'); ?></dt><dd data-cp-author-confirm-type></dd></div><div><dt><?php esc_html_e('Author name', 'client-portal'); ?></dt><dd data-cp-author-confirm-name></dd></div><div data-cp-author-confirm-role-row><dt><?php esc_html_e('Account role', 'client-portal'); ?></dt><dd data-cp-author-confirm-role></dd></div></dl><div class="cp-author-warning" data-cp-author-confirm-warning hidden><i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span><?php esc_html_e('This name will appear as the author. No author profile is created or linked.', 'client-portal'); ?></span></div></div>
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"><?php esc_html_e('Cancel', 'client-portal'); ?></button><button type="button" class="btn btn-primary" data-cp-author-confirm-apply><i class="bi bi-check2" aria-hidden="true"></i> <?php esc_html_e('Confirm Author', 'client-portal'); ?></button></div>
             </div></div>
         </div>
