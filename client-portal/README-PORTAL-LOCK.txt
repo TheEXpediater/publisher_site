@@ -436,3 +436,7 @@ Version 3.17.11 Profile images excluded from Hero Image picker:
 - Idempotent migration marks existing profile attachments.
 - Hero Image picker passes cp_exclude_profile and server filter excludes marked attachments.
 - Other media pickers unaffected.
+
+Version 3.17.12 Profile exclusion request compatibility fix:
+- Server filter now reads cp_exclude_profile from original $_REQUEST with wp_unslash and requires value 1.
+- Preserves normal media query behavior when flag absent.

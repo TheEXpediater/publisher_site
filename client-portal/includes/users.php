@@ -508,16 +508,24 @@ function cp_filter_profile_images_from_hero_picker($query)
     }
 
     $exclude = false;
-    if (isset($query['cp_exclude_profile']) && $query['cp_exclude_profile']) {
-        $exclude = true;
-    }
-    if (isset($query['cp_hero_picker']) && $query['cp_hero_picker']) {
-        $exclude = true;
-    }
+
+    // WordPress core allowlists attachment query arguments before this filter
+    // runs, so the custom flag is usually stripped from $query. Read it from
+    // the original request instead and require an explicit value of 1.
+    $request_query = [];
     if (isset($_REQUEST['query']) && is_array($_REQUEST['query'])) {
-        if (!empty($_REQUEST['query']['cp_exclude_profile']) || !empty($_REQUEST['query']['cp_hero_picker'])) {
-            $exclude = true;
-        }
+        $request_query = wp_unslash($_REQUEST['query']);
+    }
+
+    $flag = null;
+    if (isset($request_query['cp_exclude_profile'])) {
+        $flag = sanitize_text_field($request_query['cp_exclude_profile']);
+    } elseif (isset($query['cp_exclude_profile'])) {
+        $flag = sanitize_text_field(wp_unslash($query['cp_exclude_profile']));
+    }
+
+    if ('1' === (string) $flag) {
+        $exclude = true;
     }
 
     if (!$exclude) {
