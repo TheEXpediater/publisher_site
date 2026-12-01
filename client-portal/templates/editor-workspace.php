@@ -4,8 +4,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-$latest_drafts = isset($latest_drafts) && is_array($latest_drafts) ? $latest_drafts : [];
-$latest_edits = isset($latest_edits) && is_array($latest_edits) ? $latest_edits : [];
 $articles = isset($articles) && is_array($articles) ? $articles : [];
 $filters = isset($filters) && is_array($filters) ? $filters : ['search' => '', 'status' => '', 'category' => 0];
 $article_page = isset($article_page) ? max(1, absint($article_page)) : 1;
@@ -38,7 +36,7 @@ function cp_editor_workspace_author_name($article) {
     <div>
         <p class="cp-eyebrow"><?php esc_html_e('Content', 'client-portal'); ?></p>
         <h2><?php esc_html_e('My Workspace', 'client-portal'); ?></h2>
-        <p><?php esc_html_e('Editorial overview of drafts and recent edits across the publication.', 'client-portal'); ?></p>
+        <p><?php esc_html_e('Editorial overview of articles across the publication.', 'client-portal'); ?></p>
     </div>
     <?php if ($can_create_article) : ?>
         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -47,65 +45,12 @@ function cp_editor_workspace_author_name($article) {
     <?php endif; ?>
 </div>
 
-<!-- Section 1: Latest Drafts -->
-<section class="cp-card cp-table-card">
-    <div class="cp-card-header"><div><h3><?php esc_html_e('Latest Drafts', 'client-portal'); ?></h3><p><?php esc_html_e('Most recently created or submitted drafts across all authors.', 'client-portal'); ?></p></div></div>
-    <div class="table-responsive"><table class="cp-table table"><thead><tr><th><?php esc_html_e('Title', 'client-portal'); ?></th><th><?php esc_html_e('Author', 'client-portal'); ?></th><th><?php esc_html_e('Category', 'client-portal'); ?></th><th><?php esc_html_e('Status', 'client-portal'); ?></th><th><?php esc_html_e('Created', 'client-portal'); ?></th><th><?php esc_html_e('Modified', 'client-portal'); ?></th><th><?php esc_html_e('Actions', 'client-portal'); ?></th></tr></thead><tbody>
-    <?php if ($latest_drafts) : foreach ($latest_drafts as $article) : $article_categories = get_the_category($article->ID); $can_edit_article = cp_can_edit_article_record($article); ?>
-        <tr>
-            <td><strong><?php echo esc_html($article->post_title ?: __('Untitled', 'client-portal')); ?></strong></td>
-            <td><?php echo esc_html(cp_editor_workspace_author_name($article)); ?></td>
-            <td><?php echo esc_html($article_categories ? $article_categories[0]->name : __('Uncategorized', 'client-portal')); ?></td>
-            <td><span class="cp-badge cp-badge-<?php echo esc_attr(cp_status_badge_class($article->post_status)); ?>"><?php echo esc_html($article_status_labels[$article->post_status] ?? ucfirst($article->post_status)); ?></span></td>
-            <td><?php echo esc_html(get_the_date('', $article)); ?></td>
-            <td><?php echo esc_html(get_the_modified_date('', $article)); ?></td>
-            <td><div class="cp-actions">
-                <?php if ($can_edit_article) : ?><a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a><?php endif; ?>
-                <div class="dropdown">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <?php if ($can_edit_article) : ?><li><a class="dropdown-item" href="<?php echo esc_url(cp_admin_url('cp-article-view', ['id' => $article->ID])); ?>"><i class="bi bi-eye" aria-hidden="true"></i> <?php esc_html_e('Preview', 'client-portal'); ?></a></li><?php endif; ?>
-                        <?php if ('draft' === $article->post_status && $can_publish_article && $can_edit_article) : ?>
-                            <li><a class="dropdown-item" data-cp-confirm="<?php echo esc_attr__('Are you sure you want to publish this draft article?', 'client-portal'); ?>" href="<?php echo esc_url(wp_nonce_url(add_query_arg(['action' => 'cp_publish_article', 'id' => $article->ID], admin_url('admin-post.php')), 'cp_publish_article_' . $article->ID)); ?>"><i class="bi bi-send-check" aria-hidden="true"></i> <?php esc_html_e('Publish', 'client-portal'); ?></a></li>
-                        <?php endif; ?>
-                    </ul>
-                </div>
-            </div></td>
-        </tr>
-    <?php endforeach; else : ?>
-        <tr><td colspan="7" class="cp-empty-state"><?php esc_html_e('No draft articles yet.', 'client-portal'); ?></td></tr>
-    <?php endif; ?>
-    </tbody></table></div>
-</section>
-
-<!-- Section 2: Latest Edits -->
-<section class="cp-card cp-table-card">
-    <div class="cp-card-header"><div><h3><?php esc_html_e('Latest Edits', 'client-portal'); ?></h3><p><?php esc_html_e('Most recently modified articles you can access.', 'client-portal'); ?></p></div></div>
-    <div class="table-responsive"><table class="cp-table table"><thead><tr><th><?php esc_html_e('Title', 'client-portal'); ?></th><th><?php esc_html_e('Author', 'client-portal'); ?></th><th><?php esc_html_e('Status', 'client-portal'); ?></th><th><?php esc_html_e('Last Modified', 'client-portal'); ?></th><th><?php esc_html_e('Actions', 'client-portal'); ?></th></tr></thead><tbody>
-    <?php if ($latest_edits) : foreach ($latest_edits as $article) : $can_edit_article = cp_can_edit_article_record($article); ?>
-        <tr>
-            <td><strong><?php echo esc_html($article->post_title ?: __('Untitled', 'client-portal')); ?></strong></td>
-            <td><?php echo esc_html(cp_editor_workspace_author_name($article)); ?></td>
-            <td><span class="cp-badge cp-badge-<?php echo esc_attr(cp_status_badge_class($article->post_status)); ?>"><?php echo esc_html($article_status_labels[$article->post_status] ?? ucfirst($article->post_status)); ?></span></td>
-            <td><?php echo esc_html(get_the_modified_date('', $article)); ?></td>
-            <td><div class="cp-actions">
-                <?php if ($can_edit_article) : ?><a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a><?php endif; ?>
-                <?php if ('publish' === $article->post_status) : ?><a class="btn btn-sm btn-outline-secondary" href="<?php echo esc_url(get_permalink($article)); ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a><?php endif; ?>
-            </div></td>
-        </tr>
-    <?php endforeach; else : ?>
-        <tr><td colspan="5" class="cp-empty-state"><?php esc_html_e('No recently modified articles.', 'client-portal'); ?></td></tr>
-    <?php endif; ?>
-    </tbody></table></div>
-</section>
-
-<!-- Section 3: All Drafts -->
 <section class="cp-card cp-filter-card">
     <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
         <input type="hidden" name="page" value="cp-editor-workspace">
         <div class="cp-filter-grid">
             <div><label class="form-label" for="cp-ew-search"><?php esc_html_e('Search articles', 'client-portal'); ?></label><div class="cp-input-icon"><i class="bi bi-search"></i><input class="form-control" id="cp-ew-search" name="article_search" value="<?php echo esc_attr($filters['search']); ?>" placeholder="<?php esc_attr_e('Search by title or content', 'client-portal'); ?>"></div></div>
-            <div><label class="form-label" for="cp-ew-status"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-ew-status" name="status"><option value=""><?php esc_html_e('All drafts', 'client-portal'); ?></option><?php foreach ($article_statuses as $article_status) : ?><option value="<?php echo esc_attr($article_status); ?>" <?php selected($filters['status'], $article_status); ?>><?php echo esc_html($article_status_labels[$article_status] ?? ucfirst($article_status)); ?></option><?php endforeach; ?></select></div>
+            <div><label class="form-label" for="cp-ew-status"><?php esc_html_e('Status', 'client-portal'); ?></label><select class="form-select" id="cp-ew-status" name="status"><option value=""><?php esc_html_e('All statuses', 'client-portal'); ?></option><?php foreach ($article_statuses as $article_status) : ?><option value="<?php echo esc_attr($article_status); ?>" <?php selected($filters['status'], $article_status); ?>><?php echo esc_html($article_status_labels[$article_status] ?? ucfirst($article_status)); ?></option><?php endforeach; ?></select></div>
             <div><label class="form-label" for="cp-ew-category"><?php esc_html_e('Category', 'client-portal'); ?></label><select class="form-select" id="cp-ew-category" name="category"><option value="0"><?php esc_html_e('All categories', 'client-portal'); ?></option><?php foreach ($categories as $category) : ?><option value="<?php echo esc_attr($category->term_id); ?>" <?php selected($filters['category'], $category->term_id); ?>><?php echo esc_html($category->name); ?></option><?php endforeach; ?></select></div>
             <div class="cp-filter-actions"><button class="btn btn-primary" type="submit"><?php esc_html_e('Apply Filters', 'client-portal'); ?></button><a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-editor-workspace')); ?>"><?php esc_html_e('Reset', 'client-portal'); ?></a></div>
         </div>
@@ -113,9 +58,9 @@ function cp_editor_workspace_author_name($article) {
 </section>
 
 <section class="cp-card cp-table-card">
-    <div class="cp-card-header"><div><h3><?php esc_html_e('All Drafts', 'client-portal'); ?></h3><p><?php
+    <div class="cp-card-header"><div><h3><?php esc_html_e('Articles', 'client-portal'); ?></h3><p><?php
         if (0 === $article_total) {
-            echo esc_html($has_filters ? __('No articles match these filters', 'client-portal') : __('No draft articles yet', 'client-portal'));
+            echo esc_html($has_filters ? __('No articles match these filters', 'client-portal') : __('No articles yet', 'client-portal'));
         } else {
             printf(esc_html__('Showing %1$s-%2$s of %3$s articles', 'client-portal'), number_format_i18n($article_start), number_format_i18n($article_end), number_format_i18n($article_total));
         }
@@ -130,10 +75,10 @@ function cp_editor_workspace_author_name($article) {
             <td><?php echo esc_html(get_the_date('', $article)); ?></td>
             <td><?php echo esc_html(get_the_modified_date('', $article)); ?></td>
             <td><div class="cp-actions">
-                <?php if ($can_edit_article) : ?><a class="btn btn-sm btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil" aria-hidden="true"></i></a><?php endif; ?>
                 <div class="dropdown">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
                     <ul class="dropdown-menu dropdown-menu-end">
+                        <?php if ($can_edit_article) : ?><li><a class="dropdown-item" href="<?php echo esc_url(cp_admin_url('cp-article-edit', ['id' => $article->ID])); ?>"><i class="bi bi-pencil" aria-hidden="true"></i> <?php esc_html_e('Edit', 'client-portal'); ?></a></li><?php endif; ?>
                         <?php if ('publish' === $article->post_status) : ?>
                             <li><a class="dropdown-item" href="<?php echo esc_url(get_permalink($article)); ?>" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> <?php esc_html_e('View', 'client-portal'); ?></a></li>
                         <?php else : ?>
@@ -150,7 +95,7 @@ function cp_editor_workspace_author_name($article) {
             </div></td>
         </tr>
     <?php endforeach; else : ?>
-        <tr><td colspan="7" class="cp-empty-state"><?php esc_html_e('No draft articles match these filters.', 'client-portal'); ?></td></tr>
+        <tr><td colspan="7" class="cp-empty-state"><?php esc_html_e('No articles match these filters.', 'client-portal'); ?></td></tr>
     <?php endif; ?>
     </tbody></table></div>
     <?php if ($article_max_pages > 1) : ?>

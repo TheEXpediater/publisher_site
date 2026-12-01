@@ -5,12 +5,7 @@ if (!defined('ABSPATH')) {
 }
 
 /*
- * Editor My Workspace - an editorial overview for Editor-role accounts.
- *
- * Unlike the Author's own-article workspace, this is not scoped to the
- * signed-in account. It surfaces Draft/Pending articles across all authors
- * so an Editor can review and work on them. Private records are never
- * exposed here.
+ * Editor My Workspace - a single unified article table for Editor-role accounts.
  */
 
 function cp_is_editor_portal_user($user = null)
@@ -26,7 +21,6 @@ function cp_is_editor_portal_user($user = null)
     $roles = (array) $user->roles;
 
     if (array_intersect(['administrator', 'publisher_manager'], $roles)) {
-        // Managers/Administrators keep their existing library behaviour.
         return false;
     }
 
@@ -64,7 +58,7 @@ function cp_editor_workspace_per_page()
 function cp_editor_workspace_filters()
 {
     $status = sanitize_key(cp_get_value('status'));
-    if (!in_array($status, cp_editor_workspace_draft_statuses(), true)) {
+    if (!in_array($status, cp_editor_workspace_statuses(), true)) {
         $status = '';
     }
 
@@ -99,22 +93,15 @@ function cp_current_editor_workspace_page()
     return max(1, absint(cp_get_value('article_page')));
 }
 
-function cp_editor_workspace_query_args($filters, $article_page = 1, $statuses = null, $per_page = null, $orderby = 'date', $order = 'DESC')
+function cp_editor_workspace_group_ids($filters, $status)
 {
-    if (null === $statuses) {
-        $statuses = cp_editor_workspace_draft_statuses();
-    }
-    if (null === $per_page) {
-        $per_page = cp_editor_workspace_per_page();
-    }
-
     $args = [
         'post_type' => 'post',
-        'posts_per_page' => $per_page,
-        'paged' => max(1, absint($article_page)),
-        'post_status' => $statuses,
-        'orderby' => $orderby,
-        'order' => $order,
+        'posts_per_page' => -1,
+        'fields' => 'ids',
+        'post_status' => $status,
+        'orderby' => 'modified',
+        'order' => 'DESC',
         'ignore_sticky_posts' => true,
     ];
 
@@ -122,15 +109,15 @@ function cp_editor_workspace_query_args($filters, $article_page = 1, $statuses =
         $args['s'] = $filters['search'];
     }
 
-    if (!empty($filters['status']) && in_array($filters['status'], cp_editor_workspace_draft_statuses(), true)) {
-        $args['post_status'] = $filters['status'];
-    }
-
     if (!empty($filters['category'])) {
         $args['cat'] = absint($filters['category']);
     }
 
-    return $args;
+    $query = new WP_Query($args);
+    $ids = $query->posts;
+    wp_reset_postdata();
+
+    return is_array($ids) ? array_values($ids) : [];
 }
 
 function cp_editor_workspace_page()
@@ -147,21 +134,25 @@ function cp_editor_workspace_page()
 
     $filters = cp_editor_workspace_filters();
     $article_page = cp_current_editor_workspace_page();
+    $per_page = cp_editor_workspace_per_page();
 
-    // Latest Drafts: newest 5 drafts/pending across authors.
-    $latest_drafts_query = new WP_Query(cp_editor_workspace_query_args($filters, 1, cp_editor_workspace_draft_statuses(), 5, 'date', 'DESC'));
-    $latest_drafts = $latest_drafts_query->posts;
+    // Build the unified ordered ID list: Drafts first, then Pending, then
+    // Published, each group ordered by most recent modification.
+    $ordered_ids = [];
+    if (!empty($filters['status'])) {
+        $ordered_ids = cp_editor_workspace_group_ids($filters, $filters['status']);
+    } else {
+        $ordered_ids = array_merge(
+            cp_editor_workspace_group_ids($filters, 'draft'),
+            cp_editor_workspace_group_ids($filters, 'pending'),
+            cp_editor_workspace_group_ids($filters, 'publish')
+        );
+    }
 
-    // Latest Edits: most recently modified accessible articles.
-    $latest_edits_query = new WP_Query(cp_editor_workspace_query_args($filters, 1, cp_editor_workspace_statuses(), 5, 'modified', 'DESC'));
-    $latest_edits = $latest_edits_query->posts;
-
-    // All Drafts: paginated main table.
-    $all_query = new WP_Query(cp_editor_workspace_query_args($filters, $article_page));
-    $max_pages = max(1, (int) $all_query->max_num_pages);
+    $total_articles = count($ordered_ids);
+    $max_pages = max(1, (int) ceil($total_articles / $per_page));
 
     if ($article_page > $max_pages) {
-        wp_reset_postdata();
         $redirect_args = cp_editor_workspace_filter_args($filters);
         if ($max_pages > 1) {
             $redirect_args['article_page'] = $max_pages;
@@ -169,27 +160,38 @@ function cp_editor_workspace_page()
         cp_redirect('cp-editor-workspace', $redirect_args);
     }
 
-    $total_articles = (int) $all_query->found_posts;
-    $article_count = count($all_query->posts);
-    $article_start = $total_articles > 0 ? (($article_page - 1) * cp_editor_workspace_per_page()) + 1 : 0;
-    $article_end = $total_articles > 0 ? min($article_start + $article_count - 1, $total_articles) : 0;
+    $offset = ($article_page - 1) * $per_page;
+    $page_ids = array_slice($ordered_ids, $offset, $per_page);
+
+    $articles = [];
+    if (!empty($page_ids)) {
+        $q = new WP_Query([
+            'post_type' => 'post',
+            'post__in' => $page_ids,
+            'orderby' => 'post__in',
+            'posts_per_page' => count($page_ids),
+            'ignore_sticky_posts' => true,
+        ]);
+        $articles = $q->posts;
+        wp_reset_postdata();
+    }
+
+    $article_count = count($articles);
+    $article_start = $total_articles > 0 ? $offset + 1 : 0;
+    $article_end = $total_articles > 0 ? min($offset + $article_count, $total_articles) : 0;
 
     cp_render_page('editor-workspace', [
         'page_title' => __('My Workspace', 'client-portal'),
         'categories' => get_categories(['hide_empty' => false]),
-        'latest_drafts' => $latest_drafts,
-        'latest_edits' => $latest_edits,
-        'articles' => $all_query->posts,
+        'articles' => $articles,
         'filters' => $filters,
         'article_page' => $article_page,
-        'article_per_page' => cp_editor_workspace_per_page(),
+        'article_per_page' => $per_page,
         'article_total' => $total_articles,
         'article_start' => $article_start,
         'article_end' => $article_end,
         'article_max_pages' => $max_pages,
-        'article_statuses' => cp_editor_workspace_draft_statuses(),
+        'article_statuses' => cp_editor_workspace_statuses(),
         'notice' => cp_request_notice(),
     ]);
-
-    wp_reset_postdata();
 }

@@ -423,3 +423,10 @@ Version 3.17.9 Editor analytics access, Editor My Workspace, and Analytics UI:
 - Site Kit report requests now execute as the connected platform owner when an authorized portal user is not individually connected, so Editors receive real analytics data.
 - Added a separate Editor My Workspace route and sidebar entry immediately after Articles, with Latest Drafts, Latest Edits, and paginated All Drafts across authors.
 - Analytics dashboard spacing refinements and Top Content pagination (10 rows per page) with accurate totals.
+
+Version 3.17.10 Editor My Workspace consolidation:
+- Replaced the three separate Latest Drafts/Latest Edits/All Drafts tables with one unified article table.
+- Unified table includes Draft, Pending Review, and Published articles across all authors.
+- Default ordering: Drafts first, then Pending, then Published, each group by most recent modification.
+- Single three-dot Actions menu per row; removed separate Edit pencil button.
+- Preserved search, status, category filters and 10-per-page pagination.
