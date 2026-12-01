@@ -152,3 +152,10 @@
 .cp-app .cp-article-view-content p { margin: 0 0 1em; }
 .cp-app .cp-article-view-content img { max-width: 100%; height: auto; border-radius: 12px; }
 .cp-app .cp-article-view-content a { color: #175cd3; text-decoration: underline; }
+
+/* Analytics dashboard spacing refinements */
+.cp-app .cp-page-heading.cp-analytics-google-heading { margin-top: 32px; margin-bottom: 12px; }
+.cp-app .cp-analytics-updated { margin: 0 0 16px; }
+.cp-app .cp-analytics-section { margin-bottom: 24px; }
+.cp-app .cp-table-card { margin-bottom: 24px; }
+.cp-app .cp-stat-grid { margin-bottom: 20px; }

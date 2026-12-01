@@ -54,6 +54,13 @@ $metrics = [
 <section class="cp-card cp-table-card" data-cp-analytics-section="top_content">
     <div class="cp-card-header"><div><h3><?php esc_html_e('Top Content', 'client-portal'); ?></h3><p><?php esc_html_e('Most-viewed articles and pages.', 'client-portal'); ?></p></div></div>
     <div class="table-responsive"><table class="cp-table table"><thead><tr><th><?php esc_html_e('Article / Page', 'client-portal'); ?></th><th><?php esc_html_e('Views', 'client-portal'); ?></th><th><?php esc_html_e('Users', 'client-portal'); ?></th></tr></thead><tbody data-cp-rows><tr><td colspan="3" class="cp-empty-state"><?php esc_html_e('Loading...', 'client-portal'); ?></td></tr></tbody></table></div>
+    <nav class="cp-table-pagination" data-cp-top-content-pagination hidden aria-label="<?php esc_attr_e('Top Content pagination', 'client-portal'); ?>">
+        <ul class="cp-pagination-list">
+            <li><button type="button" class="cp-pagination-link" data-cp-top-content-prev><?php esc_html_e('Previous', 'client-portal'); ?></button></li>
+            <li><span class="cp-pagination-status" data-cp-top-content-status></span></li>
+            <li><button type="button" class="cp-pagination-link" data-cp-top-content-next><?php esc_html_e('Next', 'client-portal'); ?></button></li>
+        </ul>
+    </nav>
     <p class="cp-analytics-state" data-cp-state hidden></p>
 </section>
 

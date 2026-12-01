@@ -123,6 +123,55 @@
         });
     }
 
+    function updateTopContentPagination() {
+        var nav = document.querySelector('[data-cp-top-content-pagination]');
+        if (!nav) {
+            return;
+        }
+        var total = topContentItems.length;
+        var totalPages = Math.max(1, Math.ceil(total / topContentPerPage));
+        if (total <= topContentPerPage) {
+            nav.hidden = true;
+            return;
+        }
+        nav.hidden = false;
+        var statusEl = nav.querySelector('[data-cp-top-content-status]');
+        if (statusEl) {
+            statusEl.textContent = topContentPage + ' / ' + totalPages;
+        }
+        var prevBtn = nav.querySelector('[data-cp-top-content-prev]');
+        var nextBtn = nav.querySelector('[data-cp-top-content-next]');
+        if (prevBtn) {
+            prevBtn.disabled = topContentPage <= 1;
+        }
+        if (nextBtn) {
+            nextBtn.disabled = topContentPage >= totalPages;
+        }
+    }
+
+    function renderTopContentPage() {
+        var section = document.querySelector('[data-cp-analytics-section="top_content"]');
+        if (!section) {
+            return;
+        }
+        var tbody = section.querySelector('[data-cp-rows]');
+        if (!tbody) {
+            return;
+        }
+        var total = topContentItems.length;
+        var totalPages = Math.max(1, Math.ceil(total / topContentPerPage));
+        if (topContentPage > totalPages) {
+            topContentPage = totalPages;
+        }
+        if (topContentPage < 1) {
+            topContentPage = 1;
+        }
+        var start = (topContentPage - 1) * topContentPerPage;
+        var slice = topContentItems.slice(start, start + topContentPerPage);
+        renderTopContentRows(tbody, slice);
+        updateTopContentPagination();
+    }
+
     function renderTopQueryRows(tbody, items) {
         tbody.innerHTML = '';
 
@@ -192,12 +241,17 @@
                 return;
             }
             if (!data || !data.length) {
+                topContentItems = [];
+                var navHide = document.querySelector('[data-cp-top-content-pagination]');
+                if (navHide) { navHide.hidden = true; }
                 setSectionState(section, strings.noData || 'No data is available for this period.');
                 return;
             }
             setSectionState(section, '');
             if ('top_content' === sectionKey) {
-                renderTopContentRows(tbody, data);
+                topContentItems = Array.isArray(data) ? data.slice() : [];
+                topContentPage = 1;
+                renderTopContentPage();
             } else {
                 renderTopQueryRows(tbody, data);
             }
@@ -215,6 +269,9 @@
 
     var currentRange = config.defaultRange || '28';
     var isFetching = false;
+    var topContentItems = [];
+    var topContentPage = 1;
+    var topContentPerPage = 10;
 
     function setUpdatedLabel(text, isError) {
         var el = document.querySelector('[data-cp-analytics-updated]');
@@ -257,6 +314,7 @@
 
         isFetching = true;
         currentRange = range;
+        topContentPage = 1;
         setSectionsLoading();
 
         if (isRefresh) {
@@ -353,8 +411,35 @@
         });
     }
 
+    function initTopContentPagination() {
+        var nav = document.querySelector('[data-cp-top-content-pagination]');
+        if (!nav) {
+            return;
+        }
+        var prevBtn = nav.querySelector('[data-cp-top-content-prev]');
+        var nextBtn = nav.querySelector('[data-cp-top-content-next]');
+        if (prevBtn) {
+            prevBtn.addEventListener('click', function () {
+                if (topContentPage > 1) {
+                    topContentPage -= 1;
+                    renderTopContentPage();
+                }
+            });
+        }
+        if (nextBtn) {
+            nextBtn.addEventListener('click', function () {
+                var totalPages = Math.max(1, Math.ceil(topContentItems.length / topContentPerPage));
+                if (topContentPage < totalPages) {
+                    topContentPage += 1;
+                    renderTopContentPage();
+                }
+            });
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         initRangeSelector();
         initRefreshButton();
+        initTopContentPagination();
     });
 }());

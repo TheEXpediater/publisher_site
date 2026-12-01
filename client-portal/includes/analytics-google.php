@@ -38,6 +38,32 @@ function cp_site_kit_is_active()
  *     @type mixed  $data    Response data on 'ok', otherwise null.
  * }
  */
+function cp_site_kit_request_user_id()
+{
+    // Site Kit authenticates each WordPress user individually. Portal users
+    // such as Editors may be authorized by the portal (cp_view_analytics)
+    // without holding their own Site Kit OAuth connection, in which case
+    // Site Kit's per-user permission check would deny the report. Fall back
+    // to the connected platform owner (the account that owns the Site Kit
+    // connection) so authorized portal users still receive real data,
+    // while the portal's own capability check remains the access boundary.
+    if (current_user_can('googlesitekit_view_posts_insights')) {
+        return get_current_user_id();
+    }
+
+    if (!cp_current_user_can('cp_view_analytics')) {
+        return get_current_user_id();
+    }
+
+    $owner = get_user_by('email', cp_wordpress_access_email());
+    if ($owner instanceof WP_User && $owner->exists()
+        && user_can($owner, 'googlesitekit_view_posts_insights')) {
+        return (int) $owner->ID;
+    }
+
+    return get_current_user_id();
+}
+
 function cp_site_kit_rest_get($route, $params = [])
 {
     if (!cp_site_kit_is_active()) {
@@ -49,7 +75,17 @@ function cp_site_kit_rest_get($route, $params = [])
         $request->set_param($key, $value);
     }
 
+    $previous_user_id = get_current_user_id();
+    $execution_user_id = cp_site_kit_request_user_id();
+    if ($execution_user_id && $execution_user_id !== $previous_user_id) {
+        wp_set_current_user($execution_user_id);
+    }
+
     $response = rest_do_request($request);
+
+    if ($execution_user_id && $execution_user_id !== $previous_user_id) {
+        wp_set_current_user($previous_user_id);
+    }
 
     if (!$response->is_error()) {
         return ['status' => 'ok', 'data' => $response->get_data()];
@@ -243,10 +279,11 @@ function cp_get_website_traffic($range)
  * Most-viewed content: GA4 report by pagePath, with the path resolved back
  * to the actual WordPress post/page title where possible.
  */
-function cp_get_top_content($range, $limit = 10)
+function cp_get_top_content($range, $limit = 50)
 {
+    $limit = max(10, absint($limit));
     return cp_get_cached_google_report(
-        'cp_ga_top_content_' . $range,
+        'cp_ga_top_content_' . $range . '_' . $limit,
         20 * MINUTE_IN_SECONDS,
         function () use ($range, $limit) {
             $result = cp_get_ga_report(
@@ -391,6 +428,8 @@ function cp_invalidate_google_report_cache($range)
 
     delete_transient('cp_ga_traffic_' . $range);
     delete_transient('cp_ga_top_content_' . $range);
+    delete_transient('cp_ga_top_content_' . $range . '_50');
+    delete_transient('cp_ga_top_content_' . $range . '_100');
     delete_transient('cp_gsc_summary_' . $range);
     delete_transient('cp_gsc_queries_' . $range);
 }

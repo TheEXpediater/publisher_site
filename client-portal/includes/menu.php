@@ -29,6 +29,10 @@ function cp_register_admin_menu()
     // their existing library-only workspace. The route slug stays
     // `cp-my-articles` so existing links and access rules are unchanged.
     add_submenu_page(null, __('My Workspace', 'client-portal'), __('My Workspace', 'client-portal'), 'cp_view_articles', 'cp-my-articles', 'cp_my_articles_page');
+    // Editor My Workspace is a separate editorial overview for Editor-role
+    // accounts. Hidden screen (parent null); the callback enforces the
+    // Editor-only access check.
+    add_submenu_page(null, __('My Workspace', 'client-portal'), __('My Workspace', 'client-portal'), 'cp_view_articles', 'cp-editor-workspace', 'cp_editor_workspace_page');
     add_submenu_page(null, __('Create Article', 'client-portal'), __('Create Article', 'client-portal'), 'edit_posts', 'cp-article-create', 'cp_article_create_page');
     add_submenu_page(null, __('Edit Article', 'client-portal'), __('Edit Article', 'client-portal'), 'edit_posts', 'cp-article-edit', 'cp_article_edit_page');
     add_submenu_page(null, __('View Article', 'client-portal'), __('View Article', 'client-portal'), 'cp_view_articles', 'cp-article-view', 'cp_article_view_page');
@@ -67,7 +71,7 @@ function cp_hide_default_admin_menus()
 
 function cp_portal_parent_menu($parent_file)
 {
-    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-my-articles', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
+    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-my-articles', 'cp-editor-workspace', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
         return 'cp-dashboard';
     }
 
@@ -83,6 +87,11 @@ function cp_portal_submenu_highlight($submenu_file)
     // My Articles sits under the Articles section for accounts that have it.
     if ('cp-my-articles' === cp_current_page()) {
         return 'cp-my-articles';
+    }
+
+    // Editor My Workspace uses the same sidebar slot as the Author's.
+    if ('cp-editor-workspace' === cp_current_page()) {
+        return 'cp-editor-workspace';
     }
 
     // Pages is reached from the Categories screen (templates/categories.php's

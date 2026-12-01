@@ -49,6 +49,13 @@ $pages['cp-settings'] = ['label' => __('Settings', 'client-portal'), 'icon' => '
                 <span><?php echo esc_html($item['label']); ?></span>
             </a>
         <?php endif; ?>
+
+        <?php if ('cp-articles' === $slug && cp_can_access_editor_workspace()) : ?>
+            <a class="cp-nav-link <?php echo esc_attr(cp_is_active_page('cp-editor-workspace')); ?>" href="<?php echo esc_url(cp_admin_url('cp-editor-workspace')); ?>" aria-current="<?php echo esc_attr(cp_is_active_page('cp-editor-workspace') ? 'page' : 'false'); ?>" data-cp-nav-label="<?php esc_attr_e('My Workspace', 'client-portal'); ?>" title="<?php esc_attr_e('My Workspace', 'client-portal'); ?>">
+                <i class="bi bi-person-workspace" aria-hidden="true"></i>
+                <span><?php esc_html_e('My Workspace', 'client-portal'); ?></span>
+            </a>
+        <?php endif; ?>
     <?php endforeach; ?>
 
     <?php if (cp_can_access_my_articles()) : ?>

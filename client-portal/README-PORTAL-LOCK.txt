@@ -418,3 +418,8 @@ Version 3.17.8 Portal header profile avatar fix:
 - Custom profile image attachment is validated as an image before rendering.
 - CSS ensures the header/table avatars are circular, fixed 42px, and use object-fit: cover without distortion.
 - Fallback to the existing WordPress/Gravatar avatar remains when no custom profile image is set.
+
+Version 3.17.9 Editor analytics access, Editor My Workspace, and Analytics UI:
+- Site Kit report requests now execute as the connected platform owner when an authorized portal user is not individually connected, so Editors receive real analytics data.
+- Added a separate Editor My Workspace route and sidebar entry immediately after Articles, with Latest Drafts, Latest Edits, and paginated All Drafts across authors.
+- Analytics dashboard spacing refinements and Top Content pagination (10 rows per page) with accurate totals.

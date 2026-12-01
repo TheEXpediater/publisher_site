@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Enterprise1979 Publisher Portal
  * Description: A custom WordPress admin publishing portal for Enterprise1979.
- * Version: 3.17.8
+ * Version: 3.17.9
  * Author: Alvin
  * Text Domain: client-portal
  */
@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('CP_VERSION', '3.17.8');
+define('CP_VERSION', '3.17.9');
 if (!defined('CP_WORDPRESS_ACCESS_EMAIL')) {
     define('CP_WORDPRESS_ACCESS_EMAIL', 'enterpriseenteng@gmail.com');
 }
@@ -27,6 +27,7 @@ require_once CP_PATH . 'includes/article-renderer.php';
 require_once CP_PATH . 'includes/article-builder.php';
 require_once CP_PATH . 'includes/articles.php';
 require_once CP_PATH . 'includes/my-articles.php';
+require_once CP_PATH . 'includes/editor-workspace.php';
 require_once CP_PATH . 'includes/categories.php';
 require_once CP_PATH . 'includes/page-builder.php';
 require_once CP_PATH . 'includes/pages.php';

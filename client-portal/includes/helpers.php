@@ -103,7 +103,7 @@ function cp_is_active_page($slug)
 
 function cp_portal_pages()
 {
-    return ['cp-dashboard', 'cp-articles', 'cp-my-articles', 'cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
+    return ['cp-dashboard', 'cp-articles', 'cp-my-articles', 'cp-editor-workspace', 'cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
 }
 
 function cp_wordpress_access_email()
