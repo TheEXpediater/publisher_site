@@ -939,10 +939,16 @@
                 showFieldError('blocks', 'The Media Library is unavailable. Reload the page and try again.');
                 return;
             }
+            /*
+             * Article body images are editorial media, so account profile
+             * photos are excluded here exactly as they are in the Hero Image
+             * picker. cp_exclude_profile is forwarded to
+             * ajax_query_attachments_args by the plugin's attachment filter.
+             */
             var frame = window.wp.media({
                 title: 'Select Image',
                 button: { text: 'Insert image' },
-                library: { type: 'image' },
+                library: { type: 'image', cp_exclude_profile: 1 },
                 multiple: false
             });
             frame.on('select', function () {

@@ -1478,7 +1478,7 @@
                 showError('The Media Library is unavailable on this page.');
                 return;
             }
-            var frame = window.wp.media({ title: 'Select Article Image', button: { text: 'Use this image' }, library: { type: 'image' }, multiple: false });
+            var frame = window.wp.media({ title: 'Select Article Image', button: { text: 'Use this image' }, library: { type: 'image', cp_exclude_profile: 1 }, multiple: false });
             frame.on('select', function () {
                 var attachment = frame.state().get('selection').first().toJSON();
                 card.querySelector('[data-cp-field="attachment_id"]').value = String(attachment.id);

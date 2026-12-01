@@ -440,3 +440,10 @@ Version 3.17.11 Profile images excluded from Hero Image picker:
 Version 3.17.12 Profile exclusion request compatibility fix:
 - Server filter now reads cp_exclude_profile from original $_REQUEST with wp_unslash and requires value 1.
 - Preserves normal media query behavior when flag absent.
+
+Version 3.17.13 Complete article image picker profile exclusion and Pages Manager cleanup:
+- Tiptap Insert Image picker in Create/Edit Article now sets cp_exclude_profile, so profile-only attachments no longer appear while writing articles.
+- Legacy Article Builder image block picker now sets cp_exclude_profile as well.
+- Renamed the server filter to cp_filter_profile_images_from_article_pickers to reflect that it serves every article picker; the query flag handling itself is unchanged and still tolerates WordPress core stripping the custom argument.
+- Page Content (managed Page builder) picker intentionally keeps its previous Media Library behavior.
+- Removed the redundant Back to Categories button from the Pages Manager heading; Pages keeps its own sidebar entry and the heading retains Add Page.

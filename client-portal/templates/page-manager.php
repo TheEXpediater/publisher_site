@@ -45,10 +45,6 @@ $about_nav_editor_data = wp_json_encode([
         <p><?php esc_html_e('Manage the standalone institutional pages of The Enterprise, such as About Us, Staff, and Join the Publication.', 'client-portal'); ?></p>
     </div>
     <div class="cp-page-heading-actions">
-        <a class="btn btn-outline-secondary" href="<?php echo esc_url(cp_admin_url('cp-categories')); ?>">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            <?php esc_html_e('Back to Categories', 'client-portal'); ?>
-        </a>
         <?php if ($can_manage_pages) : ?>
             <a
                 class="btn btn-primary"

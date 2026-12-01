@@ -501,7 +501,7 @@ function cp_maybe_migrate_profile_image_markers()
 
 add_action('admin_init', 'cp_maybe_migrate_profile_image_markers', 20);
 
-function cp_filter_profile_images_from_hero_picker($query)
+function cp_filter_profile_images_from_article_pickers($query)
 {
     if (!is_array($query)) {
         return $query;
@@ -509,9 +509,18 @@ function cp_filter_profile_images_from_hero_picker($query)
 
     $exclude = false;
 
-    // WordPress core allowlists attachment query arguments before this filter
-    // runs, so the custom flag is usually stripped from $query. Read it from
-    // the original request instead and require an explicit value of 1.
+    /*
+     * Applies to every article image picker that sets cp_exclude_profile:
+     * the Create/Edit Article Hero Image frame, the Tiptap Insert Image
+     * frame, and the legacy Article Builder image block. The Page Content
+     * picker never sets the flag, so it keeps its normal Media Library
+     * behaviour.
+     *
+     * WordPress core allowlists attachment query arguments with
+     * array_intersect_key() before this filter runs, so the custom flag is
+     * stripped from $query. Read it from the original request instead and
+     * require an explicit value of 1.
+     */
     $request_query = [];
     if (isset($_REQUEST['query']) && is_array($_REQUEST['query'])) {
         $request_query = wp_unslash($_REQUEST['query']);
@@ -542,4 +551,4 @@ function cp_filter_profile_images_from_hero_picker($query)
     return $query;
 }
 
-add_filter('ajax_query_attachments_args', 'cp_filter_profile_images_from_hero_picker', 10, 1);
+add_filter('ajax_query_attachments_args', 'cp_filter_profile_images_from_article_pickers', 10, 1);
