@@ -346,7 +346,7 @@
                     var frame = window.wp.media({
                         title: 'Select Hero Image',
                         button: { text: 'Use as hero image' },
-                        library: { type: 'image' },
+                        library: { type: 'image', cp_exclude_profile: 1 },
                         multiple: false
                     });
                     frame.on('select', function () {

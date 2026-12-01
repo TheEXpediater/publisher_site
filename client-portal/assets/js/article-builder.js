@@ -1003,7 +1003,7 @@
                 showError('The Media Library is unavailable on this page.');
                 return;
             }
-            var frame = window.wp.media({ title: 'Select Hero Image', button: { text: 'Use as hero image' }, library: { type: 'image' }, multiple: false });
+            var frame = window.wp.media({ title: 'Select Hero Image', button: { text: 'Use as hero image' }, library: { type: 'image', cp_exclude_profile: 1 }, multiple: false });
             frame.on('select', function () {
                 var attachment = frame.state().get('selection').first().toJSON();
                 heroField.querySelector('[data-cp-hero-attachment]').value = String(attachment.id);

@@ -104,6 +104,21 @@ function cp_profile_image_meta_key()
     return '_cp_profile_image_id';
 }
 
+function cp_profile_image_marker_meta_key()
+{
+    return '_cp_profile_image';
+}
+
+function cp_is_profile_image_attachment($attachment_id)
+{
+    $attachment_id = absint($attachment_id);
+    if (!$attachment_id || !wp_attachment_is_image($attachment_id)) {
+        return false;
+    }
+
+    return '1' === (string) get_post_meta($attachment_id, cp_profile_image_marker_meta_key(), true);
+}
+
 function cp_get_user_profile_image_id($user_id)
 {
     return absint(get_user_meta(absint($user_id), cp_profile_image_meta_key(), true));
@@ -245,6 +260,11 @@ function cp_handle_profile_image_upload($user_id)
 
         $metadata = wp_generate_attachment_metadata($attachment_id, $moved['file']);
         wp_update_attachment_metadata($attachment_id, is_array($metadata) ? $metadata : []);
+
+        $marker_saved = update_post_meta($attachment_id, cp_profile_image_marker_meta_key(), '1');
+        if (false === $marker_saved) {
+            return new WP_Error('cp_profile_image_marker_failed', __('The profile photo could not be classified. Please try again.', 'client-portal'));
+        }
 
         $previous_attachment_id = cp_get_user_profile_image_id($user_id);
         update_user_meta($user_id, cp_profile_image_meta_key(), $attachment_id);
@@ -454,3 +474,64 @@ function cp_users_page()
         'notice' => cp_user_request_error() ?: cp_request_notice(),
     ]);
 }
+
+function cp_maybe_migrate_profile_image_markers()
+{
+    if (!current_user_can('manage_options') && !cp_current_user_can('cp_manage_accounts')) {
+        return;
+    }
+
+    if (get_option('cp_profile_image_markers_migrated', false)) {
+        return;
+    }
+
+    $users = get_users(['meta_key' => cp_profile_image_meta_key(), 'number' => 0]);
+    foreach ($users as $user) {
+        $attachment_id = cp_get_user_profile_image_id($user->ID);
+        if (!$attachment_id || !wp_attachment_is_image($attachment_id)) {
+            continue;
+        }
+        if (!cp_is_profile_image_attachment($attachment_id)) {
+            update_post_meta($attachment_id, cp_profile_image_marker_meta_key(), '1');
+        }
+    }
+
+    update_option('cp_profile_image_markers_migrated', time(), false);
+}
+
+add_action('admin_init', 'cp_maybe_migrate_profile_image_markers', 20);
+
+function cp_filter_profile_images_from_hero_picker($query)
+{
+    if (!is_array($query)) {
+        return $query;
+    }
+
+    $exclude = false;
+    if (isset($query['cp_exclude_profile']) && $query['cp_exclude_profile']) {
+        $exclude = true;
+    }
+    if (isset($query['cp_hero_picker']) && $query['cp_hero_picker']) {
+        $exclude = true;
+    }
+    if (isset($_REQUEST['query']) && is_array($_REQUEST['query'])) {
+        if (!empty($_REQUEST['query']['cp_exclude_profile']) || !empty($_REQUEST['query']['cp_hero_picker'])) {
+            $exclude = true;
+        }
+    }
+
+    if (!$exclude) {
+        return $query;
+    }
+
+    $meta_query = isset($query['meta_query']) && is_array($query['meta_query']) ? $query['meta_query'] : [];
+    $meta_query[] = [
+        'key' => cp_profile_image_marker_meta_key(),
+        'compare' => 'NOT EXISTS',
+    ];
+    $query['meta_query'] = $meta_query;
+
+    return $query;
+}
+
+add_filter('ajax_query_attachments_args', 'cp_filter_profile_images_from_hero_picker', 10, 1);

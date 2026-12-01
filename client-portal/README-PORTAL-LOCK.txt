@@ -430,3 +430,9 @@ Version 3.17.10 Editor My Workspace consolidation:
 - Default ordering: Drafts first, then Pending, then Published, each group by most recent modification.
 - Single three-dot Actions menu per row; removed separate Edit pencil button.
 - Preserved search, status, category filters and 10-per-page pagination.
+
+Version 3.17.11 Profile images excluded from Hero Image picker:
+- Profile uploads now mark attachment with _cp_profile_image = 1.
+- Idempotent migration marks existing profile attachments.
+- Hero Image picker passes cp_exclude_profile and server filter excludes marked attachments.
+- Other media pickers unaffected.
