@@ -408,3 +408,7 @@ Version 3.17.6 Add Page immediate restriction:
 - Keeps Add Page visible to Page Manager users.
 - Non-owner clicks open the Access Restricted modal immediately and do not navigate to Create Page.
 - Server-side route and save protections remain in place.
+
+Version 3.17.7 User creation/profile photo fix:
+- Made cp_profile_image_allowed_mimes() argument optional so direct MIME validation no longer throws ArgumentCountError.
+- Manager can create Author/Editor accounts with or without profile photos.

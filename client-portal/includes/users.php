@@ -149,7 +149,7 @@ function cp_get_user_avatar_html($user_id, $size = 42)
     return get_avatar($user_id, $size, '', $user ? $user->display_name : '');
 }
 
-function cp_profile_image_allowed_mimes($mimes)
+function cp_profile_image_allowed_mimes($mimes = [])
 {
     return [
         'jpg|jpeg' => 'image/jpeg',
