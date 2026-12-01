@@ -403,3 +403,8 @@ Version 3.17.5 Add Page owner-only:
 - Hides Add Page for non-owners and renders the reusable Access Restricted modal on direct Create Page URLs.
 - Rejects unauthorized page-creation POST requests before any database change.
 - Preserves all existing Page Manager, page editing, Home/About Us, Join, Staff, and navigation behavior.
+
+Version 3.17.6 Add Page immediate restriction:
+- Keeps Add Page visible to Page Manager users.
+- Non-owner clicks open the Access Restricted modal immediately and do not navigate to Create Page.
+- Server-side route and save protections remain in place.

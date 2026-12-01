@@ -49,6 +49,19 @@
                 });
             });
 
+            // Add Page is Owner-only. For non-owners the button stays visible
+            // (so the restriction is discoverable) but clicking it opens the
+            // Access Restricted modal immediately instead of navigating to
+            // the Create Page form. The server-side route remains the real
+            // boundary for direct URLs and crafted requests.
+            document.querySelectorAll('[data-cp-add-page][data-cp-add-page-restricted="1"]').forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    if (openAccessModal()) {
+                        event.preventDefault();
+                    }
+                });
+            });
+
             if ('1' === accessModalElement.getAttribute('data-cp-page-access-auto-open')) {
                 window.setTimeout(openAccessModal, 150);
             }
