@@ -133,7 +133,7 @@ function cp_get_user_avatar_html($user_id, $size = 42)
     $user_id = absint($user_id);
     $attachment_id = cp_get_user_profile_image_id($user_id);
 
-    if ($attachment_id) {
+    if ($attachment_id && wp_attachment_is_image($attachment_id)) {
         $image = wp_get_attachment_image(
             $attachment_id,
             [$size, $size],

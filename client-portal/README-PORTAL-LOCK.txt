@@ -412,3 +412,9 @@ Version 3.17.6 Add Page immediate restriction:
 Version 3.17.7 User creation/profile photo fix:
 - Made cp_profile_image_allowed_mimes() argument optional so direct MIME validation no longer throws ArgumentCountError.
 - Manager can create Author/Editor accounts with or without profile photos.
+
+Version 3.17.8 Portal header profile avatar fix:
+- Portal topbar now uses cp_get_user_avatar_html() for the logged-in user, matching the User Management table avatar source.
+- Custom profile image attachment is validated as an image before rendering.
+- CSS ensures the header/table avatars are circular, fixed 42px, and use object-fit: cover without distortion.
+- Fallback to the existing WordPress/Gravatar avatar remains when no custom profile image is set.

@@ -23,7 +23,7 @@ $portal_settings = cp_settings();
             <strong><?php echo esc_html($current_user->display_name); ?></strong>
             <small><?php echo esc_html($current_user->user_email); ?></small>
         </div>
-        <div class="cp-user-avatar"><?php echo wp_kses_post(get_avatar($current_user->ID, 42, '', $current_user->display_name)); ?></div>
+        <div class="cp-user-avatar"><?php echo wp_kses_post(cp_get_user_avatar_html($current_user->ID, 42)); ?></div>
         <?php if (cp_is_protected_owner_user($current_user)) : ?>
             <a class="cp-logout-button cp-wp-admin-button" href="<?php echo esc_url(admin_url()); ?>">
                 <i class="bi bi-wordpress" aria-hidden="true"></i>
