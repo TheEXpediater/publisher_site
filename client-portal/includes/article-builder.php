@@ -542,6 +542,19 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
 
         if ('image' === $type) {
             $source = 'url' === sanitize_key(cp_article_block_value($block, 'source')) ? 'url' : 'media';
+            /*
+             * Placement is stored as two allowlisted keys. Anything else -
+             * including arbitrary CSS or class names - is dropped, so the
+             * public renderer only ever receives one of the known values.
+             */
+            $align = sanitize_key(cp_article_block_value($block, 'align'));
+            if (!in_array($align, ['left', 'center', 'right'], true)) {
+                $align = '';
+            }
+            $layout = sanitize_key(cp_article_block_value($block, 'layout'));
+            if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+                $layout = '';
+            }
             $image = [
                 'type' => 'image',
                 'source' => $source,
@@ -549,6 +562,8 @@ function cp_sanitize_article_blocks($blocks, $require_content = true)
                 'url' => esc_url_raw(cp_article_block_value($block, 'url')),
                 'alt' => sanitize_text_field(cp_article_block_value($block, 'alt')),
                 'caption' => sanitize_text_field(cp_article_block_value($block, 'caption')),
+                'align' => $align,
+                'layout' => $layout,
             ];
 
             if ('media' === $source && $require_content && (!$image['attachment_id'] || !wp_attachment_is_image($image['attachment_id']))) {
@@ -678,13 +693,23 @@ function cp_article_blocks_to_editor_html($blocks)
             if ('media' === $source && $attachment_id) {
                 $url = (string) wp_get_attachment_image_url($attachment_id, 'large');
             }
+            $align = isset($block['align']) ? sanitize_key($block['align']) : '';
+            if (!in_array($align, ['left', 'center', 'right'], true)) {
+                $align = '';
+            }
+            $layout = isset($block['layout']) ? sanitize_key($block['layout']) : '';
+            if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+                $layout = '';
+            }
             $html[] = sprintf(
-                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s"><img src="%3$s" alt="%4$s" loading="lazy"></div>',
+                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s" data-align="%6$s" data-layout="%7$s"><img src="%3$s" alt="%4$s" loading="lazy"></div>',
                 esc_attr($source),
                 $attachment_id,
                 esc_url($url),
                 esc_attr(isset($block['alt']) ? $block['alt'] : ''),
-                esc_attr(isset($block['caption']) ? $block['caption'] : '')
+                esc_attr(isset($block['caption']) ? $block['caption'] : ''),
+                esc_attr($align),
+                esc_attr($layout)
             );
             continue;
         }

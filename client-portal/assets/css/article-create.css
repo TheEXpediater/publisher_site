@@ -326,3 +326,101 @@
 .cp-app .cp-create-article .cp-create-panel {
     scroll-margin-top: 130px;
 }
+
+/* ---------- Image placement ----------
+   The image block owns its placement (align + layout) so a picture can be
+   aligned and wrapped without deleting and reinserting it. The public site
+   uses the matching classes in assets/css/frontend.css. */
+.cp-app .cp-create-article .cp-image-toolbar {
+    position: fixed;
+    z-index: 1080;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid #d0d5dd;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(16,24,40,.16);
+}
+.cp-app .cp-create-article .cp-image-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.cp-app .cp-create-article .cp-image-toolbar-separator {
+    width: 1px;
+    height: 20px;
+    background: #e4e7ec;
+}
+.cp-app .cp-create-article .cp-image-layout-select {
+    min-width: 118px;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] {
+    position: relative;
+    max-width: 100%;
+    margin: 1.5em 0;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"] img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].ProseMirror-selectednode {
+    outline: 2px solid var(--cp-primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-align-left {
+    width: fit-content;
+    margin-left: 0;
+    margin-right: auto;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-align-center {
+    width: fit-content;
+    margin-left: auto;
+    margin-right: auto;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-align-right {
+    width: fit-content;
+    margin-left: auto;
+    margin-right: 0;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-inline {
+    clear: both;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-break {
+    clear: both;
+    width: 100%;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-break img {
+    width: 100%;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap {
+    clear: none;
+    width: min(46%, 300px);
+    max-width: 46%;
+    margin-top: 4px;
+    margin-bottom: 14px;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap.cp-image-align-left,
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap.cp-image-align-center {
+    float: left;
+    margin-left: 0;
+    margin-right: 20px;
+}
+.cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap.cp-image-align-right {
+    float: right;
+    margin-left: 20px;
+    margin-right: 0;
+}
+@media (max-width: 720px) {
+    .cp-app .cp-create-article .cp-doc-sheet .tiptap [data-cp-block="image"].cp-image-layout-wrap {
+        float: none;
+        width: 100%;
+        max-width: 100%;
+        margin: 1.5em 0;
+    }
+}

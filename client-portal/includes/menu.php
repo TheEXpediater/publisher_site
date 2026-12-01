@@ -23,11 +23,12 @@ function cp_register_admin_menu()
     // Articles is read-only for Manager, which holds cp_view_articles but not
     // the native edit_posts that the create/edit screens still require.
     add_submenu_page('cp-dashboard', __('Articles', 'client-portal'), __('Articles', 'client-portal'), 'cp_view_articles', 'cp-articles', 'cp_articles_page');
-    // My Articles is the Author's own-article workspace. It is a hidden screen
+    // My Workspace is the Author's own-article workspace. It is a hidden screen
     // (parent null) reached from the custom portal sidebar; the callback itself
     // requires an Author portal account, so Manager, Editor and Owner keep
-    // their existing library-only workspace.
-    add_submenu_page(null, __('My Articles', 'client-portal'), __('My Articles', 'client-portal'), 'cp_view_articles', 'cp-my-articles', 'cp_my_articles_page');
+    // their existing library-only workspace. The route slug stays
+    // `cp-my-articles` so existing links and access rules are unchanged.
+    add_submenu_page(null, __('My Workspace', 'client-portal'), __('My Workspace', 'client-portal'), 'cp_view_articles', 'cp-my-articles', 'cp_my_articles_page');
     add_submenu_page(null, __('Create Article', 'client-portal'), __('Create Article', 'client-portal'), 'edit_posts', 'cp-article-create', 'cp_article_create_page');
     add_submenu_page(null, __('Edit Article', 'client-portal'), __('Edit Article', 'client-portal'), 'edit_posts', 'cp-article-edit', 'cp_article_edit_page');
     add_submenu_page(null, __('View Article', 'client-portal'), __('View Article', 'client-portal'), 'cp_view_articles', 'cp-article-view', 'cp_article_view_page');

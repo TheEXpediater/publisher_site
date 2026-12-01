@@ -802,7 +802,7 @@ function cp_article_library_is_author_read_only()
  *
  * Authors keep access to the site-wide listing, but only to published
  * records: another account's draft or private article must never appear in
- * their library. Their own unpublished work lives in the My Articles
+ * their library. Their own unpublished work lives in the My Workspace
  * workspace instead, which is scoped by authorship in cp_my_articles_query_args().
  */
 function cp_article_library_visible_statuses()

@@ -20,6 +20,19 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 // Custom block nodes used by the editor. They keep image and video blocks
 // inside the document so the same save/serialization flow can turn them into
 // the existing article block contract.
+var IMAGE_ALIGNMENTS = ['left', 'center', 'right'];
+var IMAGE_LAYOUTS = ['inline', 'wrap', 'break'];
+
+function acceptedValue(value, allowed) {
+    return allowed.indexOf(value) !== -1 ? value : '';
+}
+
+/*
+ * Image blocks carry their own placement so the author can align a picture
+ * and choose how it sits in the text without deleting and reinserting it.
+ * Both values are stored as block attributes (see article-create.js) and as
+ * data-* attributes here, which is the single source the editor parses back.
+ */
 var CpImage = Node.create({
     name: 'cpImage',
     group: 'block',
@@ -32,19 +45,39 @@ var CpImage = Node.create({
             attachmentId: { default: 0, parseHTML: function (element) { return Number(element.getAttribute('data-attachment-id') || 0); } },
             url: { default: '', parseHTML: function (element) { return element.getAttribute('data-url') || ''; } },
             alt: { default: '', parseHTML: function (element) { return element.getAttribute('data-alt') || ''; } },
-            caption: { default: '', parseHTML: function (element) { return element.getAttribute('data-caption') || ''; } }
+            caption: { default: '', parseHTML: function (element) { return element.getAttribute('data-caption') || ''; } },
+            align: {
+                default: '',
+                parseHTML: function (element) { return acceptedValue(element.getAttribute('data-align') || '', IMAGE_ALIGNMENTS); }
+            },
+            layout: {
+                default: '',
+                parseHTML: function (element) { return acceptedValue(element.getAttribute('data-layout') || '', IMAGE_LAYOUTS); }
+            }
         };
     },
     parseHTML: function () { return [{ tag: 'div[data-cp-block="image"]' }]; },
     renderHTML: function (props) {
         var attrs = props.node.attrs || {};
+        var align = acceptedValue(attrs.align, IMAGE_ALIGNMENTS);
+        var layout = acceptedValue(attrs.layout, IMAGE_LAYOUTS);
+        var classes = ['cp-editor-image'];
+        if (align) {
+            classes.push('cp-image-align-' + align);
+        }
+        if (layout) {
+            classes.push('cp-image-layout-' + layout);
+        }
         return ['div', {
+            class: classes.join(' '),
             'data-cp-block': 'image',
             'data-source': attrs.source || 'media',
             'data-attachment-id': String(attrs.attachmentId || 0),
             'data-url': attrs.url || '',
             'data-alt': attrs.alt || '',
-            'data-caption': attrs.caption || ''
+            'data-caption': attrs.caption || '',
+            'data-align': align,
+            'data-layout': layout
         }, ['img', { src: attrs.url || '', alt: attrs.alt || '', loading: 'lazy' }]];
     }
 });

@@ -389,6 +389,23 @@ $highlight_choices = function_exists('cp_article_editor_highlight_colors') ? cp_
                 </div>
             </div>
 
+            <div class="cp-image-toolbar" data-cp-image-toolbar role="toolbar" aria-label="<?php esc_attr_e('Image layout', 'client-portal'); ?>" hidden>
+                <div class="cp-image-toolbar-group" role="group" aria-label="<?php esc_attr_e('Align image', 'client-portal'); ?>">
+                    <button type="button" class="cp-toolbar-button" data-cp-image-align="left" aria-pressed="false" aria-label="<?php esc_attr_e('Align image left', 'client-portal'); ?>" title="<?php esc_attr_e('Align image left', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align left', 'client-portal'); ?>"><i class="bi bi-align-start" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-image-align="center" aria-pressed="false" aria-label="<?php esc_attr_e('Align image centre', 'client-portal'); ?>" title="<?php esc_attr_e('Align image centre', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align centre', 'client-portal'); ?>"><i class="bi bi-align-center" aria-hidden="true"></i></button>
+                    <button type="button" class="cp-toolbar-button" data-cp-image-align="right" aria-pressed="false" aria-label="<?php esc_attr_e('Align image right', 'client-portal'); ?>" title="<?php esc_attr_e('Align image right', 'client-portal'); ?>" data-cp-tooltip="<?php esc_attr_e('Align right', 'client-portal'); ?>"><i class="bi bi-align-end" aria-hidden="true"></i></button>
+                </div>
+                <span class="cp-image-toolbar-separator" role="presentation"></span>
+                <div class="cp-image-toolbar-group">
+                    <label class="cp-visually-hidden-label" for="cp-image-layout"><?php esc_html_e('Image layout', 'client-portal'); ?></label>
+                    <select class="cp-toolbar-select cp-image-layout-select" id="cp-image-layout" data-cp-image-layout title="<?php esc_attr_e('Image layout', 'client-portal'); ?>">
+                        <option value="inline"><?php esc_html_e('In line', 'client-portal'); ?></option>
+                        <option value="wrap"><?php esc_html_e('Wrap text', 'client-portal'); ?></option>
+                        <option value="break"><?php esc_html_e('Break text', 'client-portal'); ?></option>
+                    </select>
+                </div>
+            </div>
+
             <div class="cp-floating-popover" data-cp-link-dialog role="dialog" aria-labelledby="cp-link-dialog-title" hidden>
                 <h4 id="cp-link-dialog-title" class="cp-popover-title"><?php esc_html_e('Link', 'client-portal'); ?></h4>
                 <label class="cp-visually-hidden-label" for="cp-link-url"><?php esc_html_e('Link URL', 'client-portal'); ?></label>

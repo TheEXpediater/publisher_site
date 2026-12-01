@@ -198,7 +198,7 @@ function cp_article_library_query_args($filters, $article_page = 1)
      * statuses and no author scoping. Author reads the same listing but is
      * clamped to published records by cp_article_library_visible_statuses(),
      * so another account's draft or private article is never exposed; the
-     * author's own unpublished work is served by the My Articles workspace.
+     * author's own unpublished work is served by My Workspace.
      * Author and Manager are read-only there: the template suppresses every
      * edit/publish/delete control while the server-side handlers keep their
      * own checks.

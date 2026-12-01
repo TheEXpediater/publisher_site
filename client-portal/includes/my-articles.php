@@ -5,12 +5,15 @@ if (!defined('ABSPATH')) {
 }
 
 /*
- * My Articles - the Author's own workspace.
+ * My Workspace - the Author's own articles.
  *
  * The shared Article Library stays a publication-wide, read-only listing for
  * Author accounts. This workspace is the opposite: it is scoped to the
  * signed-in account's own posts by authorship, so an Author can find the
  * work they started without the library exposing anyone else's drafts.
+ *
+ * The visible label is "My Workspace"; the internal route stays
+ * `cp-my-articles` so existing links and capability checks keep working.
  *
  * Ownership is resolved from the current session (get_current_user_id()),
  * never from a request parameter and never from a hardcoded user ID.
@@ -147,7 +150,7 @@ function cp_my_articles_page()
     $article_end = $total_articles > 0 ? min($article_start + $article_count - 1, $total_articles) : 0;
 
     cp_render_page('my-articles', [
-        'page_title' => __('My Articles', 'client-portal'),
+        'page_title' => __('My Workspace', 'client-portal'),
         'categories' => get_categories(['hide_empty' => false]),
         'articles' => $article_query->posts,
         'filters' => $filters,

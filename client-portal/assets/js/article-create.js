@@ -100,6 +100,10 @@
             panels.forEach(function (panel) {
                 panel.hidden = panel.getAttribute('data-cp-panel') !== name;
             });
+            // The image toolbar belongs to the document canvas only.
+            if (imageToolbar && 'write' !== name) {
+                imageToolbar.hidden = true;
+            }
         }
 
         tabs.forEach(function (tab, index) {
@@ -580,6 +584,12 @@
         var videoDialog = root.querySelector('[data-cp-video-dialog]');
         var videoInput = root.querySelector('[data-cp-video-url]');
         var videoError = root.querySelector('[data-cp-video-error]');
+        var imageToolbar = root.querySelector('[data-cp-image-toolbar]');
+        var imageAlignButtons = Array.prototype.slice.call(root.querySelectorAll('[data-cp-image-align]'));
+        var imageLayoutSelect = root.querySelector('[data-cp-image-layout]');
+        var IMAGE_ALIGNMENTS = ['left', 'center', 'right'];
+        var IMAGE_LAYOUTS = ['inline', 'wrap', 'break'];
+        var lastImagePosition = -1;
 
         var DEFAULT_FONT_SIZE = 17;
         var MIN_FONT_SIZE = 8;
@@ -725,6 +735,94 @@
             if (tableTools) {
                 tableTools.hidden = !editor.isActive('table');
             }
+
+            refreshImageToolbar();
+        }
+
+        /* ------------------------------------------------------------------
+         * Image layout controls
+         *
+         * Selecting an image opens a small toolbar that changes the image's
+         * own placement: left/centre/right alignment plus the layout mode
+         * (in line, text wrap, or break text). Both values are node
+         * attributes, so they survive save, reload and public rendering.
+         * ---------------------------------------------------------------- */
+        function currentImagePosition() {
+            if (!editor) {
+                return -1;
+            }
+            var selection = editor.state.selection;
+            if (selection.node && 'cpImage' === selection.node.type.name) {
+                return selection.from;
+            }
+            return editor.isActive('cpImage') ? selection.from : -1;
+        }
+
+        function positionImageToolbar() {
+            if (!imageToolbar || imageToolbar.hidden || !editor) {
+                return;
+            }
+            var position = currentImagePosition();
+            var node = position >= 0 ? editor.view.nodeDOM(position) : null;
+            var rect = node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+            if (!rect || (!rect.width && !rect.height)) {
+                imageToolbar.hidden = true;
+                return;
+            }
+            var margin = 8;
+            var gap = 10;
+            var width = imageToolbar.offsetWidth;
+            var height = imageToolbar.offsetHeight;
+            var viewportWidth = window.innerWidth || document.documentElement.clientWidth;
+            var left = rect.left + (rect.width - width) / 2;
+            var top = rect.top - height - gap;
+            if (top < margin) {
+                top = rect.bottom + gap;
+            }
+            imageToolbar.style.left = Math.round(Math.max(margin, Math.min(left, viewportWidth - width - margin))) + 'px';
+            imageToolbar.style.top = Math.round(top) + 'px';
+        }
+
+        function refreshImageToolbar() {
+            if (!imageToolbar || !editor) {
+                return;
+            }
+            if (!editor.isActive('cpImage')) {
+                imageToolbar.hidden = true;
+                lastImagePosition = -1;
+                return;
+            }
+
+            lastImagePosition = currentImagePosition();
+            var attributes = editor.getAttributes('cpImage');
+            var align = IMAGE_ALIGNMENTS.indexOf(attributes.align) !== -1 ? attributes.align : 'left';
+            var layout = IMAGE_LAYOUTS.indexOf(attributes.layout) !== -1 ? attributes.layout : 'break';
+
+            imageAlignButtons.forEach(function (button) {
+                var pressed = button.getAttribute('data-cp-image-align') === align;
+                button.classList.toggle('is-active', pressed);
+                button.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            });
+
+            if (imageLayoutSelect) {
+                imageLayoutSelect.value = layout;
+            }
+
+            imageToolbar.hidden = false;
+            positionImageToolbar();
+        }
+
+        function applyImageAttributes(attributes) {
+            if (!editor) {
+                return;
+            }
+            var chain = editor.chain().focus();
+            if (!editor.isActive('cpImage') && lastImagePosition >= 0) {
+                chain.setNodeSelection(lastImagePosition);
+            }
+            chain.updateAttributes('cpImage', attributes).run();
+            refreshToolbar();
+            markDirty();
         }
 
         function currentFontSize() {
@@ -850,6 +948,11 @@
             frame.on('select', function () {
                 var attachment = frame.state().get('selection').first().toJSON();
                 var url = attachment.sizes && attachment.sizes.large ? attachment.sizes.large.url : attachment.url;
+                /*
+                 * New images start left-aligned in the text flow rather than
+                 * forced to the centre; the author can change both placement
+                 * and layout from the image toolbar.
+                 */
                 editor.chain().focus().insertContent({
                     type: 'cpImage',
                     attrs: {
@@ -857,7 +960,9 @@
                         attachmentId: attachment.id,
                         url: url,
                         alt: attachment.alt || attachment.title || '',
-                        caption: ''
+                        caption: '',
+                        align: 'left',
+                        layout: 'inline'
                     }
                 }).run();
                 markDirty();
@@ -1288,8 +1393,57 @@
                 });
             }
 
+            if (imageToolbar) {
+                /*
+                 * Keep the image selected while its toolbar is used; without
+                 * this the click would move focus out of the document and the
+                 * node selection would be lost before the command runs.
+                 */
+                imageToolbar.addEventListener('mousedown', function (event) {
+                    if (event.target && event.target.closest && event.target.closest('button')) {
+                        event.preventDefault();
+                    }
+                });
+
+                imageAlignButtons.forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        var align = button.getAttribute('data-cp-image-align');
+                        if (IMAGE_ALIGNMENTS.indexOf(align) === -1) {
+                            return;
+                        }
+                        var attributes = { align: align };
+                        /*
+                         * Wrapping needs a side to float to. When the image is
+                         * centred, wrapping falls back to the left side rather
+                         * than exposing a mode that cannot render.
+                         */
+                        if (editor && 'wrap' === editor.getAttributes('cpImage').layout && 'center' === align) {
+                            attributes.align = 'left';
+                        }
+                        applyImageAttributes(attributes);
+                    });
+                });
+
+                if (imageLayoutSelect) {
+                    imageLayoutSelect.addEventListener('change', function () {
+                        var layout = imageLayoutSelect.value;
+                        if (IMAGE_LAYOUTS.indexOf(layout) === -1) {
+                            return;
+                        }
+                        var attributes = { layout: layout };
+                        var currentAlign = editor ? editor.getAttributes('cpImage').align : '';
+                        if ('wrap' === layout && 'center' === currentAlign) {
+                            attributes.align = 'left';
+                        }
+                        applyImageAttributes(attributes);
+                    });
+                }
+            }
+
             window.addEventListener('resize', repositionOpenPopovers);
+            window.addEventListener('resize', positionImageToolbar);
             document.addEventListener('scroll', repositionOpenPopovers, true);
+            document.addEventListener('scroll', positionImageToolbar, true);
 
             if (insertToggle) {
                 insertToggle.addEventListener('click', function () {
@@ -1672,7 +1826,9 @@
                         attachment_id: Number(imageAttrs.attachmentId) || 0,
                         url: imageAttrs.url || '',
                         alt: imageAttrs.alt || '',
-                        caption: imageAttrs.caption || ''
+                        caption: imageAttrs.caption || '',
+                        align: IMAGE_ALIGNMENTS.indexOf(imageAttrs.align) !== -1 ? imageAttrs.align : '',
+                        layout: IMAGE_LAYOUTS.indexOf(imageAttrs.layout) !== -1 ? imageAttrs.layout : ''
                     });
                     return;
                 }

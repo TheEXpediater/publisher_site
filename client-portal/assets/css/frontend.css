@@ -1226,6 +1226,91 @@ body.enterprise-category-archive-page #content:has(.enterprise-category-archive)
     line-height: 1.5;
 }
 
+/*
+ * Image placement chosen in the Create Article editor. Images saved before
+ * these classes existed carry neither class and keep the original full-width
+ * figure defined above.
+ */
+.enterprise-article-body .cp-article-image.cp-image-layout-inline {
+    clear: both;
+    width: fit-content;
+    max-width: 100%;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-inline img {
+    width: auto;
+    max-width: 100%;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-inline.cp-image-align-left {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-inline.cp-image-align-center {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-inline.cp-image-align-right {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-break {
+    clear: both;
+    width: 100%;
+    margin: 2.5em 0;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-break img {
+    width: auto;
+    max-width: 100%;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-align-left img {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-align-center img {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-align-right img {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-wrap {
+    width: min(46%, 340px);
+    max-width: 46%;
+    margin: 6px 0 18px;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-wrap.cp-image-align-left,
+.enterprise-article-body .cp-article-image.cp-image-layout-wrap.cp-image-align-center {
+    float: left;
+    margin-left: 0;
+    margin-right: 22px;
+}
+
+.enterprise-article-body .cp-article-image.cp-image-layout-wrap.cp-image-align-right {
+    float: right;
+    margin-left: 22px;
+    margin-right: 0;
+}
+
+@media (max-width: 720px) {
+    .enterprise-article-body .cp-article-image.cp-image-layout-wrap {
+        float: none;
+        width: 100%;
+        max-width: 100%;
+        margin: 34px 0;
+    }
+}
+
 .enterprise-article-body .cp-article-video,
 .enterprise-article-body .wp-block-embed {
     width: 100%;

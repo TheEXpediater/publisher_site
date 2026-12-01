@@ -100,8 +100,30 @@ function cp_render_article_image_block($block)
         return '';
     }
 
+    /*
+     * Image placement is painted with allowlisted classes only. A record
+     * saved before these attributes existed has neither key, so it keeps the
+     * original full-width figure and its published appearance is unchanged.
+     */
+    $align = isset($block['align']) ? sanitize_key($block['align']) : '';
+    if (!in_array($align, ['left', 'center', 'right'], true)) {
+        $align = '';
+    }
+    $layout = isset($block['layout']) ? sanitize_key($block['layout']) : '';
+    if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+        $layout = '';
+    }
+
+    $figure_classes = 'cp-article-image';
+    if ('' !== $align) {
+        $figure_classes .= ' cp-image-align-' . $align;
+    }
+    if ('' !== $layout) {
+        $figure_classes .= ' cp-image-layout-' . $layout;
+    }
+
     $caption_html = '' !== $caption ? '<figcaption>' . esc_html($caption) . '</figcaption>' : '';
-    return '<figure class="cp-article-image">' . $image . $caption_html . '</figure>';
+    return '<figure class="' . esc_attr($figure_classes) . '">' . $image . $caption_html . '</figure>';
 }
 
 function cp_render_article_video_block($block)
