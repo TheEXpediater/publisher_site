@@ -103,7 +103,7 @@ function cp_is_active_page($slug)
 
 function cp_portal_pages()
 {
-    return ['cp-dashboard', 'cp-articles', 'cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
+    return ['cp-dashboard', 'cp-articles', 'cp-my-articles', 'cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-categories', 'cp-pages', 'cp-page-create', 'cp-page-edit', 'cp-users', 'cp-analytics', 'cp-activity', 'cp-settings'];
 }
 
 function cp_wordpress_access_email()
@@ -794,6 +794,40 @@ function cp_article_library_is_view_only()
 function cp_article_library_is_author_read_only()
 {
     return cp_is_author_portal_user();
+}
+
+/**
+ * Post statuses an account may read from the shared Article Library and the
+ * Dashboard recent list.
+ *
+ * Authors keep access to the site-wide listing, but only to published
+ * records: another account's draft or private article must never appear in
+ * their library. Their own unpublished work lives in the My Articles
+ * workspace instead, which is scoped by authorship in cp_my_articles_query_args().
+ */
+function cp_article_library_visible_statuses()
+{
+    if (cp_is_author_portal_user()) {
+        return ['publish'];
+    }
+
+    return ['publish', 'draft', 'private'];
+}
+
+/**
+ * Resolve the library's post_status argument, clamping a crafted or stale
+ * status filter to what the current account is actually allowed to read.
+ */
+function cp_article_library_resolve_statuses($filters)
+{
+    $visible = cp_article_library_visible_statuses();
+    $requested = isset($filters['status']) ? sanitize_key((string) $filters['status']) : '';
+
+    if ('' === $requested) {
+        return $visible;
+    }
+
+    return in_array($requested, $visible, true) ? $requested : $visible[0];
 }
 
 /**

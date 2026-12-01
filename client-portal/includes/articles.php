@@ -176,7 +176,7 @@ function cp_article_library_query_args($filters, $article_page = 1)
         'post_type' => 'post',
         'posts_per_page' => 10,
         'paged' => max(1, absint($article_page)),
-        'post_status' => !empty($filters['status']) ? $filters['status'] : ['publish', 'draft', 'private'],
+        'post_status' => cp_article_library_resolve_statuses($filters),
         'orderby' => 'date',
         'order' => 'DESC',
         's' => !empty($filters['search']) ? $filters['search'] : '',
@@ -194,10 +194,14 @@ function cp_article_library_query_args($filters, $article_page = 1)
     }
 
     /*
-     * Manager, Editor, Owner, and Author all read the same site-wide library
-     * with real statuses and no author scoping. Author and Manager are
-     * read-only there: the template suppresses every edit/publish/delete
-     * control while the server-side handlers keep their own checks.
+     * Manager, Editor and Owner read the same site-wide library with real
+     * statuses and no author scoping. Author reads the same listing but is
+     * clamped to published records by cp_article_library_visible_statuses(),
+     * so another account's draft or private article is never exposed; the
+     * author's own unpublished work is served by the My Articles workspace.
+     * Author and Manager are read-only there: the template suppresses every
+     * edit/publish/delete control while the server-side handlers keep their
+     * own checks.
      */
 
     return $query_args;

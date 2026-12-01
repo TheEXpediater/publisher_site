@@ -20,7 +20,7 @@ function cp_dashboard_page()
         'posts_per_page' => 5,
         'orderby' => 'date',
         'order' => 'DESC',
-        'post_status' => cp_current_user_can('cp_view_articles') ? ['publish', 'draft', 'private'] : ['publish'],
+        'post_status' => cp_current_user_can('cp_view_articles') ? cp_article_library_visible_statuses() : ['publish'],
     ];
     $stats['recent_articles'] = get_posts($recent_args);
 

@@ -23,6 +23,11 @@ function cp_register_admin_menu()
     // Articles is read-only for Manager, which holds cp_view_articles but not
     // the native edit_posts that the create/edit screens still require.
     add_submenu_page('cp-dashboard', __('Articles', 'client-portal'), __('Articles', 'client-portal'), 'cp_view_articles', 'cp-articles', 'cp_articles_page');
+    // My Articles is the Author's own-article workspace. It is a hidden screen
+    // (parent null) reached from the custom portal sidebar; the callback itself
+    // requires an Author portal account, so Manager, Editor and Owner keep
+    // their existing library-only workspace.
+    add_submenu_page(null, __('My Articles', 'client-portal'), __('My Articles', 'client-portal'), 'cp_view_articles', 'cp-my-articles', 'cp_my_articles_page');
     add_submenu_page(null, __('Create Article', 'client-portal'), __('Create Article', 'client-portal'), 'edit_posts', 'cp-article-create', 'cp_article_create_page');
     add_submenu_page(null, __('Edit Article', 'client-portal'), __('Edit Article', 'client-portal'), 'edit_posts', 'cp-article-edit', 'cp_article_edit_page');
     add_submenu_page(null, __('View Article', 'client-portal'), __('View Article', 'client-portal'), 'cp_view_articles', 'cp-article-view', 'cp_article_view_page');
@@ -61,7 +66,7 @@ function cp_hide_default_admin_menus()
 
 function cp_portal_parent_menu($parent_file)
 {
-    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
+    if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view', 'cp-my-articles', 'cp-pages', 'cp-page-create', 'cp-page-edit'], true)) {
         return 'cp-dashboard';
     }
 
@@ -72,6 +77,11 @@ function cp_portal_submenu_highlight($submenu_file)
 {
     if (in_array(cp_current_page(), ['cp-article-create', 'cp-article-edit', 'cp-article-view'], true)) {
         return 'cp-articles';
+    }
+
+    // My Articles sits under the Articles section for accounts that have it.
+    if ('cp-my-articles' === cp_current_page()) {
+        return 'cp-my-articles';
     }
 
     // Pages is reached from the Categories screen (templates/categories.php's

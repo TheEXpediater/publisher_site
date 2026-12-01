@@ -44,6 +44,15 @@ $pages = [
         <?php endif; ?>
     <?php endforeach; ?>
 
+    <?php if (cp_can_access_my_articles()) : ?>
+        <?php /* The Author's own workspace: only the signed-in account's
+           articles, including the drafts the shared library never shows them. */ ?>
+        <a class="cp-nav-link <?php echo esc_attr(cp_is_active_page('cp-my-articles')); ?>" href="<?php echo esc_url(cp_admin_url('cp-my-articles')); ?>" aria-current="<?php echo esc_attr(cp_is_active_page('cp-my-articles') ? 'page' : 'false'); ?>" data-cp-nav-label="<?php esc_attr_e('My Articles', 'client-portal'); ?>" title="<?php esc_attr_e('My Articles', 'client-portal'); ?>">
+            <i class="bi bi-person-workspace" aria-hidden="true"></i>
+            <span><?php esc_html_e('My Articles', 'client-portal'); ?></span>
+        </a>
+    <?php endif; ?>
+
     <?php if (cp_can_access_page_manager()) : ?>
         <?php /* A minimal Pages entry point: Administrators who are not Managers
            may reach the Pages Manager (and the Join / Staff editors it guards)
