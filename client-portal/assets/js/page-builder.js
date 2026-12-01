@@ -2599,6 +2599,35 @@
                     return;
                 }
                 var tag = node.tagName.toLowerCase();
+
+                // A Tiptap image node serializes as an image block (with its
+                // alignment, layout and drag-resized width), not as rich text.
+                if (node.getAttribute && 'image' === node.getAttribute('data-cp-block')) {
+                    flush();
+                    var imageAttrs = {
+                        source: node.getAttribute('data-source') || 'media',
+                        attachment_id: parseInt(node.getAttribute('data-attachment-id') || '0', 10) || 0,
+                        url: node.getAttribute('data-url') || '',
+                        alt: node.getAttribute('data-alt') || '',
+                        caption: node.getAttribute('data-caption') || '',
+                        align: node.getAttribute('data-align') || '',
+                        layout: node.getAttribute('data-layout') || '',
+                        width: parseInt(node.getAttribute('data-width') || '0', 10) || 0
+                    };
+                    blocks.push({
+                        type: 'image',
+                        source: 'url' === imageAttrs.source ? 'url' : 'media',
+                        attachment_id: imageAttrs.attachment_id,
+                        url: imageAttrs.url,
+                        alt: imageAttrs.alt,
+                        caption: imageAttrs.caption,
+                        align: ['left', 'center', 'right'].indexOf(imageAttrs.align) !== -1 ? imageAttrs.align : '',
+                        layout: ['inline', 'wrap', 'break'].indexOf(imageAttrs.layout) !== -1 ? imageAttrs.layout : '',
+                        width: imageAttrs.width
+                    });
+                    return;
+                }
+
                 // A horizontal rule in the document is the existing Divider
                 // block, kept at its position in the reading order.
                 if ('hr' === tag) {

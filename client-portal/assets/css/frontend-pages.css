@@ -76,6 +76,24 @@ h6.cp-page-heading-block {
     border-radius: 8px;
 }
 
+/* Image placement parity with the Create Article editor (alignment, layout,
+   and drag-resized width) for managed Pages. */
+.cp-page-image-block.cp-image-layout-inline.cp-image-align-left { margin-left: 0; margin-right: auto; }
+.cp-page-image-block.cp-image-layout-inline.cp-image-align-center { margin-left: auto; margin-right: auto; }
+.cp-page-image-block.cp-image-layout-inline.cp-image-align-right { margin-left: auto; margin-right: 0; }
+.cp-page-image-block.cp-image-layout-break { clear: both; width: 100%; margin: 2.5em 0; text-align: center; }
+.cp-page-image-block.cp-image-layout-break img { width: auto; max-width: 100%; }
+.cp-page-image-block.cp-image-align-left img { margin-left: 0; margin-right: auto; }
+.cp-page-image-block.cp-image-align-center img { margin-left: auto; margin-right: auto; }
+.cp-page-image-block.cp-image-align-right img { margin-left: auto; margin-right: 0; }
+.cp-page-image-block.cp-image-layout-wrap { width: min(46%, 340px); max-width: 46%; margin: 6px 0 18px; }
+.cp-page-image-block.cp-image-layout-wrap.cp-image-align-left,
+.cp-page-image-block.cp-image-layout-wrap.cp-image-align-center { float: left; margin-left: 0; margin-right: 22px; }
+.cp-page-image-block.cp-image-layout-wrap.cp-image-align-right { float: right; margin-left: 22px; margin-right: 0; }
+@media (max-width: 720px) {
+    .cp-page-image-block.cp-image-layout-wrap { float: none; width: 100%; max-width: 100%; margin: 34px 0; }
+}
+
 .cp-page-image-block figcaption {
     margin-top: 8px;
     font-size: 13px;

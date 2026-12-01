@@ -63,7 +63,7 @@ function cp_page_default_block($type)
     $defaults = [
         'heading' => ['type' => 'heading', 'level' => 2, 'content' => ''],
         'richtext' => ['type' => 'richtext', 'content' => ''],
-        'image' => ['type' => 'image', 'attachment_id' => 0, 'alt' => '', 'caption' => ''],
+        'image' => ['type' => 'image', 'source' => 'media', 'attachment_id' => 0, 'url' => '', 'alt' => '', 'caption' => '', 'align' => '', 'layout' => '', 'width' => 0],
         'staff_grid' => ['type' => 'staff_grid', 'people' => []],
         'button' => ['type' => 'button', 'label' => '', 'url' => '', 'style' => 'primary'],
         'divider' => ['type' => 'divider', 'size' => 'medium'],
@@ -249,17 +249,43 @@ function cp_sanitize_page_blocks($blocks, $require_content = true)
         }
 
         if ('image' === $type) {
+            $source = 'url' === sanitize_key(cp_page_block_value($block, 'source')) ? 'url' : 'media';
             $attachment_id = absint(cp_page_block_value($block, 'attachment_id'));
+            $url = esc_url_raw(cp_page_block_value($block, 'url'));
             $alt = sanitize_text_field(cp_page_block_value($block, 'alt'));
             $caption = sanitize_text_field(cp_page_block_value($block, 'caption'));
-
-            if ($require_content && (!$attachment_id || !wp_attachment_is_image($attachment_id))) {
-                return cp_article_block_error(sprintf(__('Image block %d needs a Media Library image.', 'client-portal'), $index + 1));
+            $align = sanitize_key(cp_page_block_value($block, 'align'));
+            if (!in_array($align, ['left', 'center', 'right'], true)) {
+                $align = '';
             }
-            if ($attachment_id && !wp_attachment_is_image($attachment_id)) {
+            $layout = sanitize_key(cp_page_block_value($block, 'layout'));
+            if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+                $layout = '';
+            }
+            $width = cp_sanitize_image_width(cp_page_block_value($block, 'width'));
+
+            if ('media' === $source && $attachment_id && !wp_attachment_is_image($attachment_id)) {
                 $attachment_id = 0;
             }
-            $sanitized[] = ['type' => 'image', 'attachment_id' => $attachment_id, 'alt' => $alt, 'caption' => $caption];
+            if ('media' === $source && $require_content && (!$attachment_id || !wp_attachment_is_image($attachment_id))) {
+                return cp_article_block_error(sprintf(__('Image block %d needs a Media Library image.', 'client-portal'), $index + 1));
+            }
+            if ('url' === $source && $require_content && ('' === $url || false === wp_http_validate_url($url))) {
+                return cp_article_block_error(sprintf(__('Image block %d needs a valid image URL.', 'client-portal'), $index + 1));
+            }
+
+            $image = [
+                'type' => 'image',
+                'source' => $source,
+                'attachment_id' => $attachment_id,
+                'url' => $url,
+                'alt' => $alt,
+                'caption' => $caption,
+                'align' => $align,
+                'layout' => $layout,
+                'width' => $width,
+            ];
+            $sanitized[] = $image;
             continue;
         }
 
@@ -433,6 +459,36 @@ function cp_page_content_document_html($blocks)
             continue;
         }
 
+        if ('image' === $block['type']) {
+            $source = isset($block['source']) && 'url' === sanitize_key($block['source']) ? 'url' : 'media';
+            $attachment_id = absint(isset($block['attachment_id']) ? $block['attachment_id'] : 0);
+            $url = isset($block['url']) ? (string) $block['url'] : '';
+            if ('media' === $source && $attachment_id) {
+                $url = (string) wp_get_attachment_image_url($attachment_id, 'large');
+            }
+            $align = isset($block['align']) ? sanitize_key($block['align']) : '';
+            if (!in_array($align, ['left', 'center', 'right'], true)) {
+                $align = '';
+            }
+            $layout = isset($block['layout']) ? sanitize_key($block['layout']) : '';
+            if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+                $layout = '';
+            }
+            $width = cp_sanitize_image_width(isset($block['width']) ? $block['width'] : 0);
+            $html .= sprintf(
+                '<div data-cp-block="image" data-source="%1$s" data-attachment-id="%2$d" data-url="%3$s" data-alt="%4$s" data-caption="%5$s" data-align="%6$s" data-layout="%7$s" data-width="%8$d"><img src="%3$s" alt="%4$s" loading="lazy"></div>',
+                esc_attr($source),
+                $attachment_id,
+                esc_url($url),
+                esc_attr(isset($block['alt']) ? $block['alt'] : ''),
+                esc_attr(isset($block['caption']) ? $block['caption'] : ''),
+                esc_attr($align),
+                esc_attr($layout),
+                $width
+            );
+            continue;
+        }
+
         if ('heading' === $block['type']) {
             $level = max(1, min(6, absint(isset($block['level']) ? $block['level'] : 2)));
             $content = wp_kses_post(isset($block['content']) ? $block['content'] : '');
@@ -482,7 +538,7 @@ function cp_page_preserved_blocks($blocks)
         if (!is_array($block) || !isset($block['type'])) {
             continue;
         }
-        if (in_array($block['type'], ['heading', 'richtext', 'divider', 'staff_grid'], true)) {
+        if (in_array($block['type'], ['heading', 'richtext', 'divider', 'image', 'staff_grid'], true)) {
             continue;
         }
         $preserved[] = $block;
@@ -1070,16 +1126,59 @@ function cp_render_page_block($block)
     }
 
     if ('image' === $type) {
+        $source = isset($block['source']) && 'url' === $block['source'] ? 'url' : 'media';
         $attachment_id = isset($block['attachment_id']) ? absint($block['attachment_id']) : 0;
-        if (!$attachment_id) {
+        $url = isset($block['url']) ? (string) $block['url'] : '';
+        if ('media' === $source && $attachment_id) {
+            $url = (string) wp_get_attachment_image_url($attachment_id, 'large');
+        }
+        if ('' === $url) {
             return '';
         }
-        $image = wp_get_attachment_image($attachment_id, 'large', false, ['class' => 'cp-page-image-block-img']);
-        if (!$image) {
+
+        $alt = isset($block['alt']) ? $block['alt'] : '';
+        $caption = isset($block['caption']) ? $block['caption'] : '';
+        $width = cp_sanitize_image_width(isset($block['width']) ? $block['width'] : 0);
+        $image_style = $width > 0 ? 'width:' . $width . 'px;height:auto;max-width:100%;' : '';
+
+        if ('media' === $source) {
+            $image_attributes = ['alt' => $alt, 'class' => 'cp-page-image-block-img'];
+            if ('' !== $image_style) {
+                $image_attributes['style'] = $image_style;
+            }
+            $image = wp_get_attachment_image($attachment_id, 'large', false, $image_attributes);
+        } else {
+            $image = sprintf(
+                '<img src="%1$s" alt="%2$s" loading="lazy" class="cp-page-image-block-img"%3$s>',
+                esc_url($url),
+                esc_attr($alt),
+                '' !== $image_style ? ' style="' . esc_attr($image_style) . '"' : ''
+            );
+        }
+
+        if (empty($image)) {
             return '';
         }
-        $caption = !empty($block['caption']) ? '<figcaption>' . esc_html($block['caption']) . '</figcaption>' : '';
-        return '<figure class="cp-page-image-block">' . $image . $caption . '</figure>';
+
+        $align = isset($block['align']) ? sanitize_key($block['align']) : '';
+        if (!in_array($align, ['left', 'center', 'right'], true)) {
+            $align = '';
+        }
+        $layout = isset($block['layout']) ? sanitize_key($block['layout']) : '';
+        if (!in_array($layout, ['inline', 'wrap', 'break'], true)) {
+            $layout = '';
+        }
+
+        $figure_classes = 'cp-page-image-block';
+        if ('' !== $align) {
+            $figure_classes .= ' cp-image-align-' . $align;
+        }
+        if ('' !== $layout) {
+            $figure_classes .= ' cp-image-layout-' . $layout;
+        }
+        $figure_style = $width > 0 ? ' style="' . esc_attr('width:' . $width . 'px;max-width:100%;') . '"' : '';
+        $caption_html = '' !== $caption ? '<figcaption>' . esc_html($caption) . '</figcaption>' : '';
+        return '<figure class="' . esc_attr($figure_classes) . '"' . $figure_style . '>' . $image . $caption_html . '</figure>';
     }
 
     if ('staff_grid' === $type) {

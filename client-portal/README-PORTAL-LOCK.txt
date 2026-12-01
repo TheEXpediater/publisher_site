@@ -390,3 +390,10 @@ Version 3.8.5 single-article alignment refinement:
 - Resizing never resets alignment or layout: Align Left/Centre/Right, In line, Wrap text and Break text all keep working, and each completed drag is a single undo step. Handles are editor-only DOM and are never written into the article HTML.
 - Replaces WordPress-specific wording in the Author field with portal terminology ("Linked to a portal author profile", "Portal author"), and rewrites the typed-author notes so they no longer mention WordPress accounts. The underlying author-to-user mapping, post_author assignments, ownership checks and public bylines are unchanged.
 - No change to the permission system, Staff profiles and artwork, Join the Publication, the Pages Manager, categories, navigation, homepage, or the login limiter.
+
+Version 3.17.4 Pages sidebar reorganization and continuous Tiptap page editor:
+- Moves the Pages entry above Activity Logs and Settings in the portal sidebar.
+- Removes the redundant Pages button from Category Manager.
+- Makes normal managed Pages use the continuous Tiptap document editor (two tabs) for create and edit.
+- Preserves Staff three-tab behaviour, Join page content/CTA, Home/About protection.
+- Extends page image blocks with alignment, layout, and drag-resized width support.

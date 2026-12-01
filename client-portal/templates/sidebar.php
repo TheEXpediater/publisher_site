@@ -16,9 +16,16 @@ $pages = [
     'cp-categories' => ['label' => __('Categories', 'client-portal'), 'icon' => 'bi-tags-fill', 'capability' => 'cp_manage_article_categories'],
     'cp-users' => ['label' => __('Users', 'client-portal'), 'icon' => 'bi-people-fill', 'capability' => 'cp_manage_accounts'],
     'cp-analytics' => ['label' => __('Analytics', 'client-portal'), 'icon' => 'bi-bar-chart-fill', 'capability' => 'cp_view_analytics'],
-    'cp-activity' => ['label' => __('Activity Logs', 'client-portal'), 'icon' => 'bi-clock-history', 'capability' => 'cp_view_activity_logs'],
-    'cp-settings' => ['label' => __('Settings', 'client-portal'), 'icon' => 'bi-sliders', 'capability' => 'cp_manage_portal_settings'],
 ];
+
+// Pages sits immediately above Activity Logs and Settings. Visibility stays
+// on the existing page-manager access helper (never a role name).
+if (function_exists('cp_can_access_page_manager') && cp_can_access_page_manager()) {
+    $pages['cp-pages'] = ['label' => __('Pages', 'client-portal'), 'icon' => 'bi-file-earmark-text', 'capability' => 'read'];
+}
+
+$pages['cp-activity'] = ['label' => __('Activity Logs', 'client-portal'), 'icon' => 'bi-clock-history', 'capability' => 'cp_view_activity_logs'];
+$pages['cp-settings'] = ['label' => __('Settings', 'client-portal'), 'icon' => 'bi-sliders', 'capability' => 'cp_manage_portal_settings'];
 ?>
 <div class="cp-sidebar-brand">
     <span class="cp-brand-mark" aria-hidden="true">E</span>
@@ -50,17 +57,6 @@ $pages = [
         <a class="cp-nav-link <?php echo esc_attr(cp_is_active_page('cp-my-articles')); ?>" href="<?php echo esc_url(cp_admin_url('cp-my-articles')); ?>" aria-current="<?php echo esc_attr(cp_is_active_page('cp-my-articles') ? 'page' : 'false'); ?>" data-cp-nav-label="<?php esc_attr_e('My Workspace', 'client-portal'); ?>" title="<?php esc_attr_e('My Workspace', 'client-portal'); ?>">
             <i class="bi bi-person-workspace" aria-hidden="true"></i>
             <span><?php esc_html_e('My Workspace', 'client-portal'); ?></span>
-        </a>
-    <?php endif; ?>
-
-    <?php if (cp_can_access_page_manager()) : ?>
-        <?php /* A minimal Pages entry point: Administrators who are not Managers
-           may reach the Pages Manager (and the Join / Staff editors it guards)
-           without gaining the broader cp_manage_pages capability that also
-           covers Add Page, Delete, and About Us navigation ordering. */ ?>
-        <a class="cp-nav-link <?php echo esc_attr(cp_is_active_page('cp-pages')); ?>" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>" aria-current="<?php echo esc_attr(cp_is_active_page('cp-pages') ? 'page' : 'false'); ?>" data-cp-nav-label="<?php esc_attr_e('Pages', 'client-portal'); ?>" title="<?php esc_attr_e('Pages', 'client-portal'); ?>">
-            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-            <span><?php esc_html_e('Pages', 'client-portal'); ?></span>
         </a>
     <?php endif; ?>
 </nav>

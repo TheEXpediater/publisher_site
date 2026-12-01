@@ -17,7 +17,12 @@ $has_staff_grid = cp_page_has_staff_grid($blocks);
 // Page marked by the page seed - Join the Publication) show Page Details /
 // Page Content tabs instead of the block canvas. The Staff page additionally
 // gets its dedicated Staff Grid tab; Join the Publication does not.
-$document_mode = $is_edit && $page_post instanceof WP_Post ? cp_page_uses_document_editor($page_post) : false;
+// Normal managed pages (create and edit) use the continuous Tiptap document
+// editor. The Staff page keeps its extra Staff Grid tab; Home keeps its
+// protected title-only behaviour and never enters document mode.
+$document_mode = $is_edit && $page_post instanceof WP_Post
+    ? !cp_page_is_home($page_post)
+    : true;
 $builder_intro = $has_staff_grid
     ? __('Update the page details, its introduction, and the publication staff.', 'client-portal')
     : ($document_mode ? __('Update the page details and its content.', 'client-portal') : __('Build a standalone institutional page one block at a time.', 'client-portal'));

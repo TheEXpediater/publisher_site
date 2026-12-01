@@ -74,12 +74,6 @@ if (0 === $category_total) {
                 <?php esc_html_e('View Menu', 'client-portal'); ?>
             </button>
         <?php endif; ?>
-        <?php if (function_exists('cp_can_manage_pages') && cp_can_manage_pages()) : ?>
-            <a class="btn btn-outline-primary" href="<?php echo esc_url(cp_admin_url('cp-pages')); ?>">
-                <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-                <?php esc_html_e('Pages', 'client-portal'); ?>
-            </a>
-        <?php endif; ?>
         <button
             class="btn btn-primary"
             type="button"
