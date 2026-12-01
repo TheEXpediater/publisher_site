@@ -627,6 +627,13 @@ function cp_process_page_admin_actions()
         return;
     }
 
+    // Creating a new Page is Owner-only, enforced server-side before any
+    // wp_insert_post() or metadata change happens.
+    if ('cp-page-create' === $page && !cp_is_protected_platform_owner()) {
+        cp_set_temporary_notice('danger', cp_page_access_denied_message());
+        cp_redirect('cp-pages');
+    }
+
     $post = null;
     if ('cp-page-edit' === $page) {
         $page_id = absint(cp_get_value('id'));
@@ -713,7 +720,16 @@ function cp_render_page_builder_page($mode)
             return;
         }
     } else {
-        cp_require_pages_capability();
+        // Creating a new Page is Owner-only. Non-owners (Managers,
+        // Administrators, Editors, Authors) never see the creation form;
+        // they receive the same Access Restricted modal as a denied edit.
+        if (!cp_is_protected_platform_owner()) {
+            cp_render_page('page-access-denied', [
+                'page_title' => cp_page_access_denied_title(),
+                'notice' => cp_request_notice(),
+            ]);
+            return;
+        }
     }
 
     $blocks = cp_get_page_blocks_for_editor($post);

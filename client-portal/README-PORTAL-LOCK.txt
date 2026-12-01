@@ -397,3 +397,9 @@ Version 3.17.4 Pages sidebar reorganization and continuous Tiptap page editor:
 - Makes normal managed Pages use the continuous Tiptap document editor (two tabs) for create and edit.
 - Preserves Staff three-tab behaviour, Join page content/CTA, Home/About protection.
 - Extends page image blocks with alignment, layout, and drag-resized width support.
+
+Version 3.17.5 Add Page owner-only:
+- Restricts creating new Pages to the protected Platform Owner.
+- Hides Add Page for non-owners and renders the reusable Access Restricted modal on direct Create Page URLs.
+- Rejects unauthorized page-creation POST requests before any database change.
+- Preserves all existing Page Manager, page editing, Home/About Us, Join, Staff, and navigation behavior.

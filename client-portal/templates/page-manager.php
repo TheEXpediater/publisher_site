@@ -49,7 +49,7 @@ $about_nav_editor_data = wp_json_encode([
             <i class="bi bi-arrow-left" aria-hidden="true"></i>
             <?php esc_html_e('Back to Categories', 'client-portal'); ?>
         </a>
-        <?php if ($can_manage_pages) : ?>
+        <?php if ($can_manage_pages && cp_is_protected_platform_owner()) : ?>
             <a class="btn btn-primary" href="<?php echo esc_url(cp_admin_url('cp-page-create')); ?>">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 <?php esc_html_e('Add Page', 'client-portal'); ?>
